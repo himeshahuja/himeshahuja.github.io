@@ -1011,77 +1011,185 @@ export function cubeWorld({ still = false } = {}) {
   };
 }
 
-// Net Worth: a padlock that takes a six-digit password, opens, and locks again,
-// circled by coins.
-export function lockWorld() {
+// Limit Order Book: bids on one side of the spread and asks on the other, each
+// price level a column of resting orders with the oldest at the bottom. Limit
+// orders drop onto their level, cancels slip out of the queue, and market
+// orders fly in and fill from the bottom of the best level, so the spread
+// walks whenever a level is swept clean.
+export function bookWorld() {
   const group = new THREE.Group();
-  const gold = new THREE.MeshStandardMaterial({ color: '#e3b259', metalness: 1, roughness: 0.26 });
-  const steel = new THREE.MeshStandardMaterial({ color: '#d4dde0', metalness: 1, roughness: 0.18 });
-  const lock = new THREE.Group();
-  lock.position.y = -0.2;
-  group.add(lock);
+  const TICK = 0.3, VIEW = 9, UNIT = 0.07, CAPQ = 22, Y0 = -0.95, MAX = 320, rand = rng(23);
 
-  const body = new THREE.Mesh(new RoundedBoxGeometry(1.8, 1.4, 0.72, 4, 0.18), gold);
-  lock.add(body);
-  const hole = glow('#130c03');
-  const keyhole = new THREE.Mesh(new THREE.CircleGeometry(0.13, 32), hole);
-  keyhole.position.set(0, -0.2, 0.362);
-  lock.add(keyhole);
-  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.3), hole);
-  slot.position.set(0, -0.38, 0.362);
-  lock.add(slot);
+  const base = new THREE.Mesh(new RoundedBoxGeometry(VIEW * 2 * TICK + 0.6, 0.1, 0.8, 2, 0.03), std('#070b0e', { roughness: 0.9, metalness: 0.2 }));
+  base.position.y = Y0 - 0.06;
+  group.add(base);
+  const ticks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.05).rotateX(-Math.PI / 2), glow('#1f2a30'), VIEW * 2 + 3);
+  ticks.position.set(0, Y0 + 0.002, 0.26);
+  group.add(ticks);
+  const midMark = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.62).rotateX(-Math.PI / 2), glow('#8a857c'));
+  midMark.position.y = Y0 + 0.004;
+  group.add(midMark);
 
-  const dots = [];
-  for (let i = 0; i < 6; i++) {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), glow('#3a2a10'));
-    d.position.set(-0.5 + i * 0.2, 0.32, 0.362);
-    lock.add(d);
-    dots.push(d);
+  const orders = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1, 0.24), std('#ffffff', { roughness: 0.5 }), MAX);
+  group.add(orders);
+  const shots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), glow('#ffffff'), 8);
+  group.add(shots);
+  const sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 6, 4), glow('#ffffff'), 160);
+  group.add(sparks);
+
+  // The book maps a price to its queue of orders; a level only ever holds one side.
+  const BID = 1, ASK = -1;
+  const sim = { time: 0, limit: 0, cancel: 0.6, market: 1, trend: 1, flip: 6, book: new Map(), dying: [], shots: [], sparks: [], center: 0, mid: 0 };
+  const best = (side) => {
+    let b = null;
+    for (const [p, q] of sim.book) if (q.length && q[0].side === side && (b == null || p * side > b * side)) b = p;
+    return b;
+  };
+  const xOf = (p) => (p - sim.center) * TICK;
+  const total = (q) => q.reduce((n, o) => n + o.qty, 0);
+  const add = (side, price, qty, drop) => {
+    const q = sim.book.get(price) ?? [];
+    if ((q.length && q[0].side !== side) || total(q) + qty > CAPQ) return;
+    q.push({ side, price, qty, shown: qty, y: total(q) * UNIT + drop, flash: -9 });
+    sim.book.set(price, q);
+  };
+  const kill = (q, i, fill) => {
+    const [o] = q.splice(i, 1);
+    sim.dying.push({ ...o, at: sim.time, fill });
+  };
+
+  const limit = () => {
+    const side = rand() < 0.5 ? BID : ASK;
+    const anchor = best(-side) ?? sim.mid + side;
+    const price = anchor - side * (1 + Math.floor(-Math.log(1 - rand()) * 2.2));
+    if (Math.abs(price - sim.center) <= VIEW) add(side, price, 1 + Math.floor(rand() * 4), 1.1);
+  };
+  const cancel = () => {
+    const levels = [...sim.book.values()].filter((q) => q.length);
+    if (!levels.length) return;
+    const q = levels[Math.floor(rand() * levels.length)];
+    kill(q, Math.floor(rand() * q.length), false);
+  };
+  const match = (side, qty) => {
+    while (qty > 0) {
+      const p = best(-side);
+      if (p == null) return;
+      const q = sim.book.get(p), o = q[0], take = Math.min(o.qty, qty);
+      o.qty -= take;
+      qty -= take;
+      o.flash = sim.time;
+      for (let k = 0; k < 6; k++) {
+        const a = rand() * Math.PI * 2;
+        sim.sparks.push({ at: sim.time, x: xOf(p), y: Y0 + o.y, vx: Math.cos(a) * 1.4, vy: 0.6 + rand() * 1.6, vz: Math.sin(a) * 1.4 });
+      }
+      if (!o.qty) kill(q, 0, true);
+    }
+  };
+
+  const step = (dt) => {
+    sim.time += dt;
+    if ((sim.limit -= dt) <= 0) { sim.limit += 0.09; limit(); }
+    if ((sim.cancel -= dt) <= 0) { sim.cancel += 0.45; cancel(); }
+    if ((sim.flip -= dt) <= 0) { sim.flip += 5 + rand() * 4; sim.trend = -sim.trend; }
+    if ((sim.market -= dt) <= 0) {
+      sim.market += 0.7 + rand() * 0.6;
+      sim.shots.push({ side: rand() < 0.5 + 0.2 * sim.trend ? BID : ASK, qty: 3 + Math.floor(rand() * 9), at: sim.time });
+    }
+    sim.shots = sim.shots.filter((s) => {
+      if (sim.time - s.at < 0.45) return true;
+      match(s.side, s.qty);
+      return false;
+    });
+
+    const bb = best(BID), ba = best(ASK);
+    if (bb != null && ba != null) sim.mid = (bb + ba) / 2;
+    sim.center += (sim.mid - sim.center) * Math.min(1, dt * 1.2);
+    for (const [p, q] of sim.book) {
+      if (Math.abs(p - sim.center) > VIEW + 0.5) while (q.length) kill(q, 0, false);
+      if (!q.length) { sim.book.delete(p); continue; }
+      let acc = 0;
+      for (const o of q) {
+        o.shown += (o.qty - o.shown) * Math.min(1, dt * 12);
+        o.y += (acc * UNIT - o.y) * Math.min(1, dt * 9);
+        acc += o.shown;
+      }
+    }
+    sim.dying = sim.dying.filter((d) => sim.time - d.at < 0.35);
+    sim.sparks = sim.sparks.filter((s) => sim.time - s.at < 0.6);
+  };
+
+  // A quiet book to start from: a few orders on every level near the middle.
+  for (let p = 1; p <= VIEW - 1; p++) {
+    for (const side of [BID, ASK]) {
+      const n = 1 + Math.floor(rand() * Math.min(p + 1, 6));
+      for (let k = 0; k < n; k++) add(side, -side * p, 1 + Math.floor(rand() * 4), 0);
+    }
   }
 
-  // The shackle swings about its left leg.
-  const shackle = new THREE.Group();
-  shackle.position.set(-0.52, 0.7, 0);
-  lock.add(shackle);
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.12, 20, 56, Math.PI), steel);
-  arc.position.set(0.52, 0.42, 0);
-  shackle.add(arc);
-  for (const x of [0, 1.04]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.62, 24), steel);
-    leg.position.set(x, 0.11, 0);
-    shackle.add(leg);
-  }
-
-  const COINS = 18;
-  const coins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.25, 0.055, 36), gold, COINS);
-  group.add(coins);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3();
-  const tilt = new THREE.Vector3(1, 0, 0);
-  const off = new THREE.Color('#3a2a10'), on = new THREE.Color(AMBER).multiplyScalar(1.8);
-  const P = 7;
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), c = new THREE.Color();
+  const tone = { [BID]: new THREE.Color('#3a93ab'), [ASK]: new THREE.Color('#b9772c') };
+  const hot = new THREE.Color('#ffffff').multiplyScalar(1.6);
+  let last = null;
 
   return {
-    group, radius: 2.8,
+    group, radius: 3.0,
+    warm(seconds) { for (let s = 0; s < seconds; s += 0.05) step(0.05); },
     update(t) {
-      const tau = t % P;
-      lock.rotation.y = Math.sin(t * 0.4) * 0.45;
-      dots.forEach((d, i) => d.material.color.copy(tau >= 0.6 + i * 0.28 && tau < 5.8 ? on : off));
-      const lift = easeInOut(clamp((tau - 2.5) / 0.3)) - easeInOut(clamp((tau - 5.4) / 0.3));
-      const swing = easeInOut(clamp((tau - 2.8) / 0.4)) - easeInOut(clamp((tau - 5.0) / 0.4));
-      shackle.position.y = 0.7 + lift * 0.42;
-      shackle.rotation.y = -swing * 2.1;
+      const dt = last == null ? 0 : clamp(t - last, 0, 0.1);
+      last = t;
+      if (dt > 0) step(dt);
+      group.rotation.set(0.28, Math.sin(t * 0.3) * 0.35, 0);
+      const now = sim.time;
 
-      for (let i = 0; i < COINS; i++) {
-        const a = (i / COINS) * Math.PI * 2 + t * 0.35;
-        p3.set(Math.cos(a) * 2.35, Math.sin(a * 2 + 1) * 0.22, Math.sin(a) * 2.35).applyAxisAngle(tilt, 0.32);
-        q.setFromEuler(e.set(Math.PI / 2 + Math.sin(t + i) * 0.4, t * 1.6 + i, 0));
-        coins.setMatrixAt(i, m4.compose(p3, q, s3));
+      let n = 0;
+      const put = (o, w, color) => {
+        const h = Math.max(0.001, o.shown * UNIT - 0.014);
+        orders.setMatrixAt(n, m4.compose(p3.set(xOf(o.price), Y0 + o.y + h / 2, 0), q4, s3.set(w, h, w)));
+        orders.setColorAt(n, color);
+        n++;
+      };
+      for (const q of sim.book.values()) {
+        for (const o of q) {
+          if (n >= MAX) break;
+          put(o, 1, c.copy(tone[o.side]).lerp(hot, clamp(1 - (now - o.flash) / 0.35)));
+        }
       }
-      coins.instanceMatrix.needsUpdate = true;
+      for (const d of sim.dying) {
+        if (n >= MAX) break;
+        const k = clamp((now - d.at) / 0.35);
+        put(d, 1 - easeOut(k), d.fill ? hot : c.copy(tone[d.side]).multiplyScalar(1 - k));
+      }
+      orders.count = n;
+      orders.instanceMatrix.needsUpdate = true;
+      if (orders.instanceColor) orders.instanceColor.needsUpdate = true;
+
+      let m = 0;
+      for (const s of sim.shots) {
+        const k = easeInOut(clamp((now - s.at) / 0.45));
+        const target = best(-s.side) ?? sim.mid;
+        p3.set(lerp(-s.side * VIEW * TICK, xOf(target), k), lerp(Y0 + 2.3, Y0 + 0.1, k) + Math.sin(k * Math.PI) * 0.4, 0.35 * (1 - k));
+        shots.setMatrixAt(m++, m4.compose(p3, q4, s3.setScalar(1)));
+      }
+      shots.count = m;
+      shots.instanceMatrix.needsUpdate = true;
+
+      m = 0;
+      for (const s of sim.sparks) {
+        if (m >= 160) break;
+        const a = now - s.at;
+        p3.set(s.x + s.vx * a, s.y + s.vy * a - 3 * a * a, s.vz * a);
+        sparks.setMatrixAt(m++, m4.compose(p3, q4, s3.setScalar(1 - a / 0.6)));
+      }
+      sparks.count = m;
+      sparks.instanceMatrix.needsUpdate = true;
+
+      const first = Math.ceil(sim.center - VIEW - 1);
+      for (let i = 0; i < ticks.count; i++) ticks.setMatrixAt(i, m4.compose(p3.set(xOf(first + i), 0, 0), q4, s3.setScalar(Math.abs(first + i - sim.center) <= VIEW + 0.5 ? 1 : 0.0001)));
+      ticks.instanceMatrix.needsUpdate = true;
+      midMark.position.x = xOf(sim.mid);
     },
   };
 }
-
 
 // Where every route ends: a black hole with a hot accretion disk, the lensed
 // image of the disk's far side wrapped around it, and a thin photon ring.
@@ -1187,4 +1295,4 @@ export function blackHoleWorld() {
   };
 }
 
-export const WORLDS = [mapWorld, driftWorld, raftWorld, mineWorld, wordleWorld, balancerWorld, mazeWorld, cubeWorld, lockWorld];
+export const WORLDS = [mapWorld, driftWorld, raftWorld, mineWorld, wordleWorld, balancerWorld, mazeWorld, cubeWorld, bookWorld];

@@ -59,11 +59,10 @@ const projects = [
     play: 'https://himeshahuja.github.io/rubiks-cube/',
   },
   {
-    title: 'Net Worth',
-    text: 'My net worth, locked behind a password. The sample opens the same dashboard with made-up figures.',
-    verb: 'Open the sample',
-    // The real figures are encrypted; this opens the same dashboard with sample ones.
-    play: 'https://himeshahuja.github.io/net-worth/?sample',
+    title: 'Order Book',
+    text: 'A C++ matching engine that fills orders by price, then by time.',
+    verb: 'Read the engine',
+    play: 'https://github.com/himeshahuja/LimitOrderBook',
   },
 ];
 
