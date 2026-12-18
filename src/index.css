@@ -1,26 +1,25 @@
 :root {
-  /* Deep space, starlight, and the amber of a route found. */
-  --bg: #04070a;
-  --surface: #0b1318;
-  --ink: #eaf4f3;
-  --muted: #9fb3b7;
-  --accent: #ffb23f;
-  --accent-hover: #ffc466;
-  --accent-ink: #04070a;
-  --paper: #eaf4f3;
-  --paper-ink: #04070a;
-  --paper-muted: #3b4b50;
+  /* Cardstock & Forest (see DESIGN.md): a forest night sky with cardstock stars,
+     cardstock panels for the words, and one spark for the route found. The
+     colour tokens come from src/design/tokens.css. --fg and --muted are the
+     text colours of whatever surface is underneath; the cardstock panels flip them. */
+  --bg: var(--forest-deep);
+  --surface: var(--cardstock);
+  --fg: var(--on-forest);
+  --muted: var(--on-forest-soft);
+  --accent: var(--spark);
+  --rule: var(--hairline-on-forest);
 
-  --display: 'Unbounded', 'Arial Black', sans-serif;
-  --text: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: var(--font);
+  --text: var(--font);
   --step-small: 0.9375rem;
   --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
   --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
   --step-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
   --m: clamp(16px, 1.8vw, 28px);
-  /* The name runs from margin to margin ("HIMESH" is this many ems wide),
+  /* The name runs from margin to margin ("Himesh" is 2.81em wide in Jost 200),
      unless that would take more than half a short screen. */
-  --name-em: 4.89;
+  --name-em: 2.85;
   --step-name: min(calc((100vw - 2 * var(--m)) / var(--name-em)), 31.5svh);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -47,9 +46,10 @@ html {
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--ink);
+  color: var(--fg);
   font-family: var(--text);
   font-size: var(--step-body);
+  font-weight: 300;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -60,9 +60,22 @@ h1, h2, h3, p, figure, ul, ol, dl {
   padding: 0;
 }
 
-h1, h2, h3 {
+h1, h2, h3, p {
   font-weight: inherit;
   font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  max-width: none;
+}
+
+/* The cardstock panels: ink on paper. */
+.work-copy,
+.school-copy,
+.foot {
+  --fg: var(--ink);
+  --muted: var(--ink-soft);
+  --rule: var(--hairline);
+  color: var(--fg);
 }
 
 ul,
@@ -89,20 +102,40 @@ button {
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--spark);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--fg);
   outline-offset: 4px;
+}
+
+/* Paper grain over everything, pinned to the screen so it never re-renders. */
+.grain-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.grain-layer .grain {
+  position: absolute;
+}
+
+/* Small uppercase labels, as on every project page. */
+.label {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
 
 /* Links in running text answer the pointer with an underline that arrives. */
 .bar a,
 .foot a {
   text-decoration-line: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.28em;
   text-decoration-color: transparent;
   transition: text-decoration-color var(--t-hover) var(--ease-out);
@@ -140,13 +173,13 @@ main {
   display: flex;
   justify-content: flex-end;
   padding: var(--m);
-  color: var(--ink);
+  color: var(--fg);
   pointer-events: none;
   transition: color var(--t-ui) var(--ease-out);
 }
 
 .bar[data-ink='dark'] {
-  color: var(--paper-ink);
+  color: var(--ink);
 }
 
 .bar nav {
@@ -157,7 +190,10 @@ main {
 }
 
 .bar a {
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   text-decoration-line: underline;
 }
 
@@ -170,6 +206,20 @@ main {
   min-height: 600px;
   padding: var(--m) var(--m) 0;
   cursor: pointer;
+}
+
+.hero-top .label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+  color: var(--muted);
+}
+
+.hero-top .label__mark {
+  width: 14px;
+  height: 14px;
+  background: var(--spark);
 }
 
 .hero-top {
@@ -208,10 +258,9 @@ main {
   margin: 0 0 0 -0.035em;
   font-family: var(--display);
   font-size: var(--step-name);
-  font-weight: 800;
-  line-height: 0.86;
-  letter-spacing: -0.04em;
-  text-transform: uppercase;
+  font-weight: 200;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
   white-space: nowrap;
   font-kerning: normal;
 }
@@ -260,10 +309,12 @@ main {
   min-height: 0;
   padding: calc(var(--m) + 64px) var(--m) 32px;
   background: var(--surface);
+  border-right: 1px solid var(--hairline);
+  box-shadow: 22px 0 30px -18px rgba(0, 0, 0, 0.55);
 }
 
 /* The title is the current world's name: one word to a line, sized so the
-   longest word (Minesweeper) fits the column. */
+   longest word (Minesweeper, 5.2em in Jost 200) fits the column. */
 .work-copy {
   container-type: inline-size;
 }
@@ -271,11 +322,10 @@ main {
 .work-title {
   display: grid;
   font-family: var(--display);
-  font-size: min(var(--step-head), 100cqi / 9.9);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
+  font-size: min(var(--step-head) * 1.15, 100cqi / 5.6);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .work-name {
@@ -341,23 +391,42 @@ main {
   line-height: 1.3;
 }
 
+/* Buttons: forest on cardstock, cardstock on forest; square corners, uppercase. */
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
+  gap: 12px;
+  height: auto;
+  min-height: 48px;
   margin-top: 28px;
-  padding: 0 22px 0 26px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 500;
+  padding: 0 22px 0 28px;
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   text-decoration: none;
   transition: background-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
 }
 
+.work-copy .btn {
+  --bg: var(--on-forest);
+  background: var(--forest);
+}
+
 .btn:hover {
-  background: var(--accent-hover);
+  background: var(--cardstock-light);
+}
+
+.work-copy .btn:hover {
+  background: var(--forest-mid);
+}
+
+.btn .arrow {
+  width: 18px;
+  height: 18px;
 }
 
 .btn:active {
@@ -385,33 +454,32 @@ main {
   display: inline-flex;
   align-items: center;
   font-size: var(--step-lead);
-  font-weight: 500;
+  font-weight: 300;
   line-height: 1.6;
   color: var(--muted);
   text-align: left;
   transition: color var(--t-hover) var(--ease-out), transform var(--t-ui) var(--ease-out);
 }
 
-/* The current world is marked with the route's amber star. */
+/* The current world is marked with a forest square. */
 .work-index button::before {
   content: '';
   position: absolute;
   left: -2px;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
+  background: var(--forest);
   opacity: 0;
   transform: scale(0.6);
   transition: opacity var(--t-ui) var(--ease-out), transform var(--t-ui) var(--ease-out);
 }
 
 .work-index button:hover {
-  color: var(--ink);
+  color: var(--fg);
 }
 
 .work-index .is-active button {
-  color: var(--ink);
+  color: var(--fg);
   transform: translateX(20px);
 }
 
@@ -431,12 +499,12 @@ main {
 }
 
 .demo:hover {
-  color: var(--accent);
+  color: var(--fg);
   transform: translate(2px, -2px);
 }
 
 .is-active .demo {
-  color: var(--ink);
+  color: var(--fg);
 }
 
 .arrow.out {
@@ -481,10 +549,10 @@ main {
 
 .keys-said {
   min-height: 1.2em;
-  font-family: var(--display);
   font-size: var(--step-lead);
-  font-weight: 800;
+  font-weight: 300;
   line-height: 1.2;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
@@ -497,12 +565,15 @@ main {
   display: grid;
   place-items: center;
   width: var(--key);
+  position: relative;
   height: 50px;
-  border-radius: 6px;
-  background: #22343d;
+  border: 1px solid var(--hairline);
+  border-bottom: 3px solid var(--cardstock-deep);
+  border-radius: var(--radius);
+  background: var(--cardstock-light);
   color: var(--ink);
   font-size: var(--step-body);
-  font-weight: 600;
+  font-weight: 400;
   text-transform: uppercase;
   transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) var(--ease-out), transform var(--t-press) var(--ease-out);
 }
@@ -517,26 +588,41 @@ main {
 }
 
 .key:hover {
-  background: #2e4652;
+  background: var(--cardstock);
 }
 
 .key:active {
   transform: scale(0.94);
 }
 
+/* Absent keys sink to cardstock-deep and fade; present ones are moss with a dot;
+   correct ones are forest. The dot keeps present and correct apart without colour. */
 .key[data-hit='0'] {
-  background: #0d161b;
-  color: var(--muted);
+  background: var(--cardstock-deep);
+  color: var(--ink-soft);
+  text-decoration: line-through;
 }
 
 .key[data-hit='1'] {
-  background: #e2a93a;
-  color: var(--accent-ink);
+  background: var(--forest-moss);
+  border-color: var(--forest-moss);
+  color: var(--on-forest);
+}
+
+.key[data-hit='1']::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 4px;
+  height: 4px;
+  background: currentColor;
 }
 
 .key[data-hit='2'] {
-  background: #3fbf74;
-  color: var(--accent-ink);
+  background: var(--forest);
+  border-color: var(--forest);
+  color: var(--on-forest);
 }
 
 /* The pointer is a star. The native cursor hides only where the star can follow it. */
@@ -581,7 +667,7 @@ html.star-cursor .cursor-dust {
 
 .cursor-star svg {
   display: block;
-  fill: #ffffff;
+  fill: var(--cardstock-light);
 }
 
 /* A wordless rest between the work and the experience: another galaxy on a long exposure. */
@@ -597,7 +683,7 @@ html.star-cursor .cursor-dust {
   height: 100%;
 }
 
-/* Experience: the route so far. An amber path hops star to star from the first job
+/* Experience: the route so far. A spark path hops star to star from the first job
    to the current one, with each stop's facts under it, over the edge-on galaxy. */
 .jobs {
   --gap: clamp(20px, 2.4vw, 40px);
@@ -609,12 +695,10 @@ html.star-cursor .cursor-dust {
 }
 
 .jobs-title {
-  font-family: var(--display);
-  font-size: var(--step-head);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
+  font-size: calc(var(--step-head) * 1.2);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .route {
@@ -648,7 +732,7 @@ html.star-cursor .cursor-dust {
 .track polyline {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2.5px;
+  stroke-width: 2px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -662,8 +746,7 @@ html.star-cursor .cursor-dust {
   position: absolute;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
-  background: var(--ink);
+  background: var(--fg);
   transform: translate(-50%, -50%);
 }
 
@@ -674,30 +757,35 @@ html.star-cursor .cursor-dust {
   z-index: 1;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
-  background: var(--ink);
+  background: var(--fg);
   transform: translate(-50%, -50%);
 }
 
+/* Where the route has got to: a larger spark square. */
 .is-now .node {
   width: 18px;
   height: 18px;
   background: var(--accent);
+  outline: 1px solid var(--ink);
 }
 
 .when {
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
 
 .is-now .when {
-  color: var(--accent);
+  color: var(--fg);
 }
 
 .org {
-  margin-top: 8px;
-  font-size: var(--step-lead);
-  font-weight: 500;
+  margin-top: 10px;
+  font-size: calc(var(--step-lead) * 1.15);
+  font-weight: 300;
   line-height: 1.2;
 }
 
@@ -741,14 +829,22 @@ html.js .stop.is-in .node {
   padding: clamp(120px, 16vh, 200px) var(--m) clamp(96px, 12vh, 160px);
 }
 
+/* The school and contact details sit on one cardstock card. */
+.school-copy {
+  padding: clamp(28px, 4vw, 56px);
+  background: var(--cardstock);
+  border: 1px solid var(--hairline);
+  border-bottom: 6px solid var(--cardstock-deep);
+  border-radius: var(--radius);
+  box-shadow: 0 22px 30px -18px rgba(0, 0, 0, 0.55);
+}
+
 .school-title {
   max-width: 14ch;
-  font-family: var(--display);
-  font-size: var(--step-head);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
+  font-size: calc(var(--step-head) * 1.15);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .facts {
@@ -760,6 +856,10 @@ html.js .stop.is-in .node {
 
 .facts dt {
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
 
 .facts dd {
@@ -777,14 +877,14 @@ html.js .stop.is-in .node {
   align-items: center;
   gap: 0.32em;
   font-size: var(--step-head);
-  font-weight: 500;
+  font-weight: 200;
   line-height: 1;
   letter-spacing: -0.02em;
   text-decoration: none;
 }
 
 .hello-link:hover .round {
-  background: var(--accent-hover);
+  background: var(--forest-mid);
 }
 
 .hello-link:hover .round .arrow {
@@ -803,14 +903,14 @@ html.js .stop.is-in .node {
   color: var(--muted);
   overflow-wrap: anywhere;
   text-decoration-line: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.28em;
   text-decoration-color: transparent;
   transition: color var(--t-hover) var(--ease-out), text-decoration-color var(--t-hover) var(--ease-out);
 }
 
 .hello-mail:hover {
-  color: var(--ink);
+  color: var(--fg);
   text-decoration-color: currentColor;
 }
 
@@ -820,9 +920,9 @@ html.js .stop.is-in .node {
   place-items: center;
   width: 0.9em;
   height: 0.9em;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-radius: var(--radius);
+  background: var(--forest);
+  color: var(--on-forest);
   transition: background-color var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
 }
 
@@ -837,7 +937,7 @@ html.js .stop.is-in .node {
   min-height: 62svh;
 }
 
-/* Footer: one slim strip of light with the email and the two links that matter. */
+/* Footer: one slim cardstock strip with the email and the links that matter. */
 .foot {
   display: flex;
   flex-wrap: wrap;
@@ -845,20 +945,23 @@ html.js .stop.is-in .node {
   justify-content: space-between;
   gap: 12px 32px;
   padding: 28px var(--m);
-  background: var(--paper);
-  color: var(--paper-ink);
+  background: var(--cardstock);
+  border-top: 6px solid var(--cardstock-deep);
 }
 
 .foot-mail {
   font-size: var(--step-lead);
-  font-weight: 500;
+  font-weight: 300;
   overflow-wrap: anywhere;
 }
 
 .foot-links {
   display: flex;
   gap: clamp(20px, 2.4vw, 36px);
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 /* Parts of each section arrive in reading order, once. */
@@ -984,12 +1087,12 @@ html.js [data-reveal].is-in {
     display: contents;
   }
 
-  /* One line here, sized so "AI Minesweeper" fits the screen. */
+  /* One line here, sized so "Limit Order Book" (6.5em) fits the screen. */
   .work-title {
     grid-area: title;
     padding: calc(var(--m) + 52px) var(--m) 0;
     background: var(--surface);
-    font-size: min(var(--step-head), (100vw - 2 * var(--m)) / 12.6);
+    font-size: min(var(--step-head), (100vw - 2 * var(--m)) / 6.8);
   }
 
   .work-name .line {
@@ -1020,7 +1123,9 @@ html.js [data-reveal].is-in {
   }
 
   .work-index .is-active button {
-    color: var(--accent);
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
     transform: none;
   }
 

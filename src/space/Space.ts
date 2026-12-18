@@ -1,22 +1,23 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { WORLDS, blackHoleWorld, type World } from './systems';
 import { GALAXY_R, SignalPoints, armAngle, buildGalaxy, buildSky, diskPoint, type Clearing } from './galaxy';
 import { astar, buildGraph, rng } from './graph';
-import { WORLDS, blackHoleWorld, type World } from './systems';
 import type { Graph } from './graph';
 import type { StarField } from './galaxy';
 
 const FOV = 40;
 const TAN = Math.tan((FOV / 2) * (Math.PI / 180));
 const UP = new THREE.Vector3(0, 1, 0);
-const AMBER = '#ffb23f';
+import { C } from './systems';
+
+const SPARK = C.spark;
 // Where the worlds sit, one per project: along one arm, spiralling in toward the core.
 const RADII = [52, 47, 42.5, 38, 34, 30, 26, 22, 18, 14];
 const CLEAR = 4.8;
@@ -95,7 +96,6 @@ export default class Space {
   worlds: World[];
   hole: World;
   composer: EffectComposer;
-  bloom: UnrealBloomPass;
   time: number;
   last: number;
   cam: Required<Omit<View, 'pin'>> & { init: boolean };
@@ -122,9 +122,9 @@ export default class Space {
     this.canvas = document.createElement('canvas');
     host.append(this.canvas);
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' }));
-    renderer.setClearColor('#04070a');
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    // No tone mapping, so the page's colours come out exactly as the tokens say.
+    // The clear colour is given in linear light, which is what the composer expects.
+    renderer.setClearColor(new THREE.Color(C.forestDeep).convertSRGBToLinear());
 
     const scene = (this.scene = new THREE.Scene());
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -136,10 +136,10 @@ export default class Space {
     scene.add(camera);
     const key = new THREE.DirectionalLight('#ffffff', 2.6);
     key.position.set(-6, 7, 4);
-    const rim = new THREE.DirectionalLight(AMBER, 1.6);
+    const rim = new THREE.DirectionalLight(C.card, 1.2);
     rim.position.set(7, 3, -26);
     for (const l of [key, rim]) { camera.add(l); camera.add(l.target); l.target.position.set(0, 0, -10); }
-    scene.add(new THREE.HemisphereLight('#bfe6ff', '#1a1208', 0.5));
+    scene.add(new THREE.HemisphereLight(C.light, C.forestDeep, 0.7));
 
     this.sky = buildSky({ count: weak ? 4000 : 7000 });
     this.sky.group.rotation.y = 0.7;
@@ -173,7 +173,7 @@ export default class Space {
     }
     this.sysLocal.forEach((s, i) => s.toArray(navPos, (navN + i) * 3));
     this.graph = buildGraph(navPos, 5, 4);
-    this.nav = new SignalPoints(navPos, { size: 0.32, idle: '#e4eeff', seen: '#8fe3ff', path: AMBER, idleAlpha: 0.75, near: 3 });
+    this.nav = new SignalPoints(navPos, { size: 0.32, idle: C.soft, seen: C.light, path: SPARK, idleAlpha: 0.75, near: 3 });
     galaxy.add(this.nav);
 
     // The tour: A* from each world to the next. The camera flies these routes.
@@ -191,11 +191,12 @@ export default class Space {
     }
     this.tourLine = new Line2(
       new LineGeometry().setPositions(tourPts.flatMap((q) => [q.x, q.y + 0.05, q.z])),
-      new LineMaterial({ color: AMBER, linewidth: 1.6, transparent: true, opacity: 0, depthWrite: false }),
+      new LineMaterial({ color: C.card, linewidth: 1.2, transparent: true, opacity: 0, depthWrite: false, dashed: true, dashSize: 0.5, gapSize: 0.35 }),
     );
+    this.tourLine.computeLineDistances();
     galaxy.add(this.tourLine);
 
-    this.demo = new Line2(new LineGeometry().setPositions([0, 0, 0, 0, 0, 0]), new LineMaterial({ color: AMBER, linewidth: 2.6, transparent: true, depthWrite: false }));
+    this.demo = new Line2(new LineGeometry().setPositions([0, 0, 0, 0, 0, 0]), new LineMaterial({ color: SPARK, linewidth: 2.6, transparent: true, depthWrite: false }));
     this.demo.visible = false;
     galaxy.add(this.demo);
     this.demoAt = 0;
@@ -217,8 +218,6 @@ export default class Space {
 
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 0.65);
-    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
     this.time = 0;
@@ -484,7 +483,7 @@ export default class Space {
     this.camera.lookAt(c.look);
     this.camera.setViewOffset(this.W, this.H, this.W * (0.5 - c.cx), this.H * (0.5 - c.cy), this.W, this.H);
 
-    const { workTop, step, n, schoolTop } = this.m;
+    const { workTop, step, n } = this.m;
     const active = clamp(Math.round((y - workTop) / step), 0, n - 1);
     if (active !== this.active) { this.active = active; this.onActive?.(active); }
 
@@ -519,8 +518,6 @@ export default class Space {
     this.hole.group.visible = wp.distanceTo(cp) < 160;
     if (this.hole.group.visible) this.hole.update(this.reduced ? 4.2 : t, dt, this.camera);
 
-    // Bloom eases off at the black hole, so its dark centre stays dark.
-    this.bloom.strength = 0.6 - 0.32 * clamp((y - (schoolTop - this.H * 0.8)) / (this.H * 0.65));
     this.composer.render(dt);
 
     // Step the resolution down if frames run long.

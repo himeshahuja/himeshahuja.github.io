@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#04070a"/>
-  <g stroke="#ffb23f" stroke-width="7" stroke-linecap="round">
-    <path d="M32 14v36M16.4 23l31.2 18M16.4 41l31.2-18"/>
+  <title>Himesh Ahuja</title>
+  <rect width="64" height="64" rx="2" fill="#12261A"/>
+  <g fill="none" stroke="#E8DFCB" stroke-width="3.2" stroke-linecap="round">
+    <path d="M32 32c0-7 6-11 12-9 8 3 9 14 3 20-5 5-13 7-20 5"/>
+    <path d="M32 32c0 7-6 11-12 9-8-3-9-14-3-20 5-5 13-7 20-5"/>
   </g>
+  <rect x="28.5" y="28.5" width="7" height="7" fill="#E8DFCB"/>
+  <rect x="10" y="47" width="4" height="4" fill="#3A6B4A"/>
+  <rect x="51" y="11" width="4" height="4" fill="#3A6B4A"/>
+  <rect x="49" y="49" width="7" height="7" fill="#CDEB3B"/>
 </svg>

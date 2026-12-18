@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PaperGrain } from './design';
 import StarCursor from './StarCursor';
 import StarTrails from './StarTrails';
 import type Space from './space/Space';
@@ -10,7 +11,7 @@ const TRANSCRIPT = '/HimeshAhujaTranscript.pdf';
 const EMAIL = 'himesh.d.ahuja@gmail.com';
 const MAIL = `mailto:${EMAIL}?subject=${encodeURIComponent('Hello from your site')}`;
 
-// In the same order as the worlds in space/systems.js.
+// In the same order as the worlds in space/systems.ts.
 const projects = [
   {
     title: 'Map Pathfinder',
@@ -25,7 +26,7 @@ const projects = [
     play: 'https://himeshahuja.github.io/neuro-drift/',
   },
   {
-    title: 'Raft',
+    title: 'Raft Consensus',
     text: 'A consensus cluster you can crash, partition and watch recover.',
     verb: 'Crash a server',
     play: 'https://himeshahuja.github.io/raft-consensus/',
@@ -67,7 +68,7 @@ const projects = [
     play: 'https://himeshahuja.github.io/rubiks-cube/',
   },
   {
-    title: 'Order Book',
+    title: 'Limit Order Book',
     text: 'A C++ matching engine that fills orders by price, then by time.',
     verb: 'Read the engine',
     play: 'https://github.com/himeshahuja/LimitOrderBook',
@@ -227,6 +228,7 @@ export default function Portfolio() {
     <>
       <div className="space" ref={host} aria-hidden="true" />
       <StarCursor />
+      <div className="grain-layer" aria-hidden="true"><PaperGrain /></div>
       <header className="bar" ref={bar} data-ink="light">
         <nav aria-label="Main">
           <a href="#work">Work</a>
@@ -238,6 +240,7 @@ export default function Portfolio() {
       <main>
         <section className="hero" onClick={onHeroClick}>
           <div className="hero-top">
+            <p className="label"><span className="label__mark" />Portfolio</p>
             <p className="hero-line">I study computer science and math at UVA and build software that finds its way.</p>
             <a className="btn" href="#work">
               Fly through the work

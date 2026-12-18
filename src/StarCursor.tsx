@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-const MOTE_COLOURS = ['#ffffff', '#cfe4ff', '#9fe8ff', '#ffb23f'];
+const MOTE_COLOURS = ['#F1EBDB', '#E8DFCB', '#D8CCB0', '#B9BDA8'];
 
 // The pointer as a small four-point star that leaves a wake of stardust and
 // throws a few sparks on a click. Only for a mouse or trackpad.

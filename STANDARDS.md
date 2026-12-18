@@ -159,13 +159,13 @@ Checked against this standard on 2026-12-18.
 
 **Already standard**
 
-- **Name:** `himeshahuja.github.io`, the GitHub Pages exception in section 1.
+- **Name:** `himeshahuja.github.io`, the GitHub Pages exception in section 1; display name Himesh Ahuja. Portfolio cards now read Raft Consensus and Limit Order Book.
 - **Stack and deploy:** React + TypeScript + Vite, Vitest, `deploy.yml`.
+- **Design:** Cardstock & Forest via `src/design/`. The Three.js galaxy stays, repainted: a forest-deep sky with cardstock stars and moss haze, no bloom or tone mapping, and the words on cardstock panels. Paper grain is a fixed layer over the whole screen (the kit's `Paper` wrapper is not used, because its `overflow: hidden` would stop the sticky work stage). Spark marks one thing per view: the route found in the hero, each world's key detail (the Raft leader's ring, the maze path, Minesweeper's flags, the winning Neuro Drift bloodline), the current job on the experience route, and the black hole's photon ring.
+- **Favicon:** `public/favicon.svg`, redrawn to section 3.
+- **Demo GIF:** `docs/demo.gif` routes between two stars, flies through the worlds to Wordle, plays two guesses, and ends at the black hole.
+- **README:** follows the section 5 template.
 
 **To do**
 
-- [ ] **Design:** not yet on Cardstock & Forest. The site is a dark Three.js galaxy set in Onest and Unbounded, so it needs either a full move to the palette or an explicit override written into this section. There is no `src/design/` folder.
-- [ ] **Favicon:** `public/favicon.svg` exists; redraw it to section 3.
-- [ ] **Demo GIF:** none. Add `docs/demo.gif`.
-- [ ] **README:** sections are Projects you can try in the browser / Development / Deployment. Rewrite to the section 5 template; the project list can be a `###` under Usage.
-- [ ] **Portfolio cards:** in `src/Portfolio.tsx`, rename "Raft" to Raft Consensus and "Order Book" to Limit Order Book, and point the order book link at `limit-order-book` once that repo is renamed.
+- [ ] **Limit Order Book link:** still points at `LimitOrderBook` (GitHub redirects). Switch it to `limit-order-book` once that repo is renamed.

@@ -14,13 +14,14 @@ const gauss = (rand: Rand) => {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 };
 
+// Stars in the cardstock tones, knots and gas in moss: the page's palette, lit up.
 const COLOURS = {
-  core: ['#ffe2b0', '#ffc98a', '#ffd9a6', '#fff1d6'],
-  disk: ['#d8e6ff', '#bcd6ff', '#f1f5ff', '#ffe9cf', '#a9c9ff'],
-  young: ['#8fbaff', '#a6d0ff', '#cfe4ff', '#7fb0ff'],
-  hii: ['#ff6f91', '#ff8fa8', '#ff5d7e'],
-  gasIn: ['#ffb070', '#ffc58a'],
-  gasOut: ['#2f6fd0', '#3d86e0', '#4aa3dc', '#2f6fd0'],
+  core: ['#F1EBDB', '#E8DFCB', '#F1EBDB', '#D8CCB0'],
+  disk: ['#E8DFCB', '#D8CCB0', '#F1EBDB', '#B9BDA8', '#E8DFCB'],
+  young: ['#B9BDA8', '#F1EBDB', '#D8CCB0', '#B9BDA8'],
+  hii: ['#3A6B4A', '#B9BDA8', '#3A6B4A'],
+  gasIn: ['#B9BDA8', '#3A6B4A'],
+  gasOut: ['#3A6B4A', '#2B5339', '#3A6B4A', '#2B5339'],
 };
 const pick = (list: string[], rand: Rand) => new THREE.Color(list[(rand() * list.length) | 0]);
 
@@ -128,7 +129,7 @@ export function diskPoint(rand: Rand, p: THREE.Vector3, R: number, spread = 1) {
   return r;
 }
 
-// The galaxy: a barred spiral with a warm bulge, blue arms, pink star-forming
+// The galaxy: a barred spiral with a bright bulge, pale arms, moss star-forming
 // knots and a haze of gas. `clear` holds points to keep empty.
 /** A point to keep clear of stars, with its radius squared. */
 export type Clearing = THREE.Vector3 & { r2: number };
@@ -187,7 +188,7 @@ export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [] as Cleari
     if (rand() < 0.2) p.set(gauss(rand) * 4, gauss(rand) * 1.2, gauss(rand) * 3);
     else diskPoint(rand, p, R, 0.8);
     const t = p.length() / R;
-    c.copy(pick(t < 0.2 ? COLOURS.gasIn : COLOURS.gasOut, rand)).multiplyScalar((t < 0.2 ? 0.05 : 0.028) + rand() * 0.018);
+    c.copy(pick(t < 0.2 ? COLOURS.gasIn : COLOURS.gasOut, rand)).multiplyScalar((t < 0.2 ? 0.022 : 0.024) + rand() * 0.012);
     return (3.6 + rand() * 4.4) * scale;
   });
   const gasMat = starMaterial({ soft: 1, core: 0, near: 16, maxPx: 220 });
@@ -206,7 +207,7 @@ export function buildSky({ count = 7000 } = {}): StarField {
     const a = rand() * Math.PI * 2, b = Math.acos(2 * rand() - 1);
     const r = 700 + rand() * 300;
     p.set(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r, Math.sin(b) * Math.sin(a) * r);
-    c.copy(pick(['#ffffff', '#cfe0ff', '#ffe6c8', '#a9c6ff'], rand)).multiplyScalar(0.35 + Math.pow(rand(), 2) * 0.9);
+    c.copy(pick(['#F1EBDB', '#E8DFCB', '#D8CCB0', '#B9BDA8'], rand)).multiplyScalar(0.35 + Math.pow(rand(), 2) * 0.9);
     return 1.3 + Math.pow(rand(), 4) * 3.2;
   });
   const shellMat = starMaterial({ soft: 0.1, near: 1, maxPx: 4 });
@@ -227,8 +228,8 @@ export function buildSky({ count = 7000 } = {}): StarField {
   return { group, materials };
 }
 
-// Points that light up as a search reaches them: cool as they are explored,
-// amber when they are on the route.
+// Points that light up as a search reaches them: cardstock as they are explored,
+// spark when they are on the route.
 const SIGNAL_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uScale;
@@ -275,7 +276,7 @@ const SIGNAL_VERT = /* glsl */ `
 export class SignalPoints extends THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
   private touched: number[];
 
-  constructor(positions: Float32Array, { size = 0.3, idle = '#dfe9ff', seen = '#8fe3ff', path = '#ffb23f', idleAlpha = 0.85, near = 2, maxPx = 14 } = {}) {
+  constructor(positions: Float32Array, { size = 0.3, idle = '#B9BDA8', seen = '#F1EBDB', path = '#CDEB3B', idleAlpha = 0.85, near = 2, maxPx = 14 } = {}) {
     const n = positions.length / 3;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 const COLOURS: Record<'core' | 'inner' | 'arm' | 'knot', string[]> = {
-  core: ['#ffe8c4', '#ffd49a', '#fff3df'],
-  inner: ['#fff3df', '#eaf4f3', '#ffe3bd'],
-  arm: ['#cfe4ff', '#9fc8ff', '#eaf4f3', '#b7d6ff'],
-  knot: ['#ff8fa8', '#ff6f91'],
+  core: ['#F1EBDB', '#E8DFCB', '#F1EBDB'],
+  inner: ['#F1EBDB', '#E8DFCB', '#D8CCB0'],
+  arm: ['#E8DFCB', '#B9BDA8', '#D8CCB0', '#B9BDA8'],
+  knot: ['#3A6B4A', '#B9BDA8'],
 };
 const pick = (list: string[]) => list[(Math.random() * list.length) | 0];
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
@@ -70,7 +70,7 @@ export default function StarTrails() {
       const time = still ? 0 : (performance.now() - t0) / 1000;
       ctx.clearRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = '#eaf4f3';
+      ctx.fillStyle = '#E8DFCB';
       for (const f of field) {
         ctx.globalAlpha = f.alpha;
         ctx.fillRect(f.x, f.y, f.s, f.s);

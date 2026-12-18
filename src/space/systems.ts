@@ -27,9 +27,15 @@ export interface World {
   onChange?: ((state: WordleState) => void) | null;
 }
 
-const ICE = '#9fe8ff';
-const AMBER = '#ffb23f';
-const RED = '#ff5d5d';
+// Cardstock & Forest: the same few colours as every project page.
+export const C = {
+  card: '#E8DFCB', light: '#F1EBDB', deep: '#D8CCB0', soft: '#B9BDA8',
+  ink: '#14291D', inkSoft: '#3F5144',
+  forest: '#1F3D2B', forestDeep: '#12261A', mid: '#2B5339', moss: '#3A6B4A',
+  spark: '#CDEB3B',
+};
+const FONT = '400 {px}px Jost, "Helvetica Neue", Arial, sans-serif';
+const font = (px: number) => FONT.replace('{px}', String(px));
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -38,26 +44,11 @@ const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p 
 const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.15, ...extra });
 const glow = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 
-function atmosphere(radius: number, color: THREE.ColorRepresentation, strength = 0.9) {
-  return new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 48, 32),
-    new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
-      vertexShader: `varying vec3 vN; varying vec3 vV;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uStrength; varying vec3 vN; varying vec3 vV;
-        void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(uColor, f * uStrength); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }),
-  );
-}
-
 // Map Pathfinder: a planet wrapped in roads, with A* racing between two cities.
 export function mapWorld(): World {
   const group = new THREE.Group();
   const R = 2.1;
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), std('#0b1c25', { roughness: 0.85 })));
-  group.add(atmosphere(R * 1.08, '#4fc3dc', 1.1));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), std(C.forest, { roughness: 0.85 })));
 
   const N = 480, rand = rng(5);
   const pts = new Float32Array(N * 3);
@@ -83,12 +74,12 @@ export function mapWorld(): World {
   }
   group.add(new LineSegments2(
     new LineSegmentsGeometry().setPositions(roads),
-    new LineMaterial({ color: '#2f6f7e', linewidth: 1.1, transparent: true, opacity: 0.95 }),
+    new LineMaterial({ color: C.moss, linewidth: 1.1, transparent: true, opacity: 0.95 }),
   ));
-  const cities = new SignalPoints(pts, { size: 0.07, idle: '#5aa6b6', seen: ICE, path: AMBER, idleAlpha: 0.75, near: 0.4 });
+  const cities = new SignalPoints(pts, { size: 0.07, idle: C.soft, seen: C.light, path: C.spark, idleAlpha: 0.75, near: 0.4 });
   group.add(cities);
 
-  const routeMat = new LineMaterial({ color: AMBER, linewidth: 3.2 });
+  const routeMat = new LineMaterial({ color: C.spark, linewidth: 3.2 });
   let route: Line2 | null = null, segs = 0, cycle = -1;
   const P = 6.5;
   const plan = (k: number) => {
@@ -133,31 +124,32 @@ export function mapWorld(): World {
 export function raftWorld(): World {
   const group = new THREE.Group();
   const ring = 2.25;
-  group.add(new THREE.Mesh(new THREE.TorusGeometry(ring, 0.014, 8, 200), glow('#24525c')).rotateX(Math.PI / 2));
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(ring, 0.014, 8, 200), glow(C.moss)).rotateX(Math.PI / 2));
 
   const nodes: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] = [], home: THREE.Vector3[] = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.36, 40, 28), std(ICE, { emissive: ICE, emissiveIntensity: 0.3, roughness: 0.35 }));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.36, 40, 28), std(C.card, { roughness: 0.5 }));
     home.push(new THREE.Vector3(Math.cos(a) * ring, 0, Math.sin(a) * ring));
     m.position.copy(home[i]);
     nodes.push(m);
     group.add(m);
   }
-  const halo = atmosphere(0.62, AMBER, 1.4);
+  // The leader stands on a spark ring.
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 8, 64).rotateX(Math.PI / 2), glow(C.spark));
   group.add(halo);
 
   // The replicated log, a stack of entries at the centre.
   const LOG = 9;
-  const log = new THREE.InstancedMesh(new RoundedBoxGeometry(0.62, 0.07, 0.62, 2, 0.02), std('#6f8f99', { emissive: '#2a6f80', emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.4 }), LOG);
+  const log = new THREE.InstancedMesh(new RoundedBoxGeometry(0.62, 0.07, 0.62, 2, 0.02), std(C.deep, { roughness: 0.6 }), LOG);
   group.add(log);
 
   const packets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8), glow('#ffffff'), 24);
   group.add(packets);
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
-  const cAmber = new THREE.Color(AMBER).multiplyScalar(1.6), cIce = new THREE.Color(ICE).multiplyScalar(1.4);
-  const colLead = new THREE.Color(AMBER), colFollow = new THREE.Color(ICE), colDown = new THREE.Color('#29333a');
+  const cBeat = new THREE.Color(C.light), cVote = new THREE.Color(C.soft);
+  const colLead = new THREE.Color(C.light), colFollow = new THREE.Color(C.deep), colDown = new THREE.Color(C.inkSoft);
   const P = 9;
 
   return {
@@ -174,12 +166,12 @@ export function raftWorld(): World {
         n.position.copy(home[i]).setY(Math.sin(t * 1.3 + i * 1.7) * 0.07);
         const mat = n.material;
         let sc = 1;
-        if (i === down) { mat.color.copy(colDown); mat.emissive.copy(colDown); mat.emissiveIntensity = 0; sc = 0.74; }
-        else if (i === leader) { mat.color.copy(colLead); mat.emissive.copy(colLead); mat.emissiveIntensity = 1.1; sc = 1.3; }
-        else { mat.color.copy(colFollow); mat.emissive.copy(colFollow); mat.emissiveIntensity = i === cand ? 0.5 + 0.7 * Math.abs(Math.sin(t * 9)) : 0.28; }
+        if (i === down) { mat.color.copy(colDown); sc = 0.74; }
+        else if (i === leader) { mat.color.copy(colLead); sc = 1.3; }
+        else { mat.color.copy(colFollow); if (i === cand) sc = 1 + 0.12 * Math.abs(Math.sin(t * 9)); }
         n.scale.setScalar(sc);
       });
-      if (leader >= 0) { halo.visible = true; halo.position.copy(nodes[leader].position); } else halo.visible = false;
+      if (leader >= 0) { halo.visible = true; halo.position.copy(nodes[leader].position).setY(nodes[leader].position.y - 0.42); } else halo.visible = false;
 
       let m = 0;
       const send = (from: number, to: number, p: number, col: THREE.Color) => {
@@ -196,11 +188,11 @@ export function raftWorld(): World {
         const j = Math.floor((tau - t0) / 0.75);
         for (const jj of [j - 1, j]) {
           if (jj < 0) continue;
-          for (let i = 0; i < 5; i++) if (i !== leader && i !== down) send(leader, i, (tau - t0 - jj * 0.75) / 0.5, cAmber);
+          for (let i = 0; i < 5; i++) if (i !== leader && i !== down) send(leader, i, (tau - t0 - jj * 0.75) / 0.5, cBeat);
         }
       }
-      if (tau >= 7.2 && tau < 7.6) for (let i = 0; i < 5; i++) if (i !== C && i !== L) send(C, i, (tau - 7.2) / 0.4, cIce);
-      if (tau >= 7.6 && tau < 8) for (let i = 0; i < 5; i++) if (i !== C && i !== L) send(i, C, (tau - 7.6) / 0.4, cIce);
+      if (tau >= 7.2 && tau < 7.6) for (let i = 0; i < 5; i++) if (i !== C && i !== L) send(C, i, (tau - 7.2) / 0.4, cVote);
+      if (tau >= 7.6 && tau < 8) for (let i = 0; i < 5; i++) if (i !== C && i !== L) send(i, C, (tau - 7.6) / 0.4, cVote);
       packets.count = m;
       packets.instanceMatrix.needsUpdate = true;
       if (packets.instanceColor) packets.instanceColor.needsUpdate = true;
@@ -220,22 +212,22 @@ export function raftWorld(): World {
 export function mineWorld(): World {
   const group = new THREE.Group();
   const N = 9, S = 0.48, half = ((N - 1) * S) / 2;
-  const base = new THREE.Mesh(new RoundedBoxGeometry(N * S + 0.3, 0.14, N * S + 0.3, 2, 0.06), std('#0a1216'));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(N * S + 0.3, 0.14, N * S + 0.3, 2, 0.06), std(C.forest));
   base.position.y = -0.16;
   group.add(base);
 
   const tiles = new THREE.InstancedMesh(new RoundedBoxGeometry(0.43, 0.16, 0.43, 2, 0.035), std('#ffffff', { roughness: 0.5 }), N * N);
   group.add(tiles);
-  const flags = new THREE.InstancedMesh(new THREE.ConeGeometry(0.11, 0.3, 14).translate(0, 0.15, 0), std(AMBER, { emissive: AMBER, emissiveIntensity: 1.2 }), 24);
+  const flags = new THREE.InstancedMesh(new THREE.ConeGeometry(0.11, 0.3, 14).translate(0, 0.15, 0), std(C.spark, { emissive: C.spark, emissiveIntensity: 0.35 }), 24);
   group.add(flags);
 
-  const digitColours = ['#7cc4ff', '#5fe0a0', '#ff7a6b', '#ffd166', '#ff9d5c', '#5fd3e6', '#eaf4f3', '#9db2b6'];
+  const digitColours = [C.moss, C.forest, C.ink, C.ink, C.ink, C.ink, C.ink, C.ink];
   const digitMats = digitColours.map((c, i) => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const x = cv.getContext('2d')!;
     x.fillStyle = c;
-    x.font = '800 96px Unbounded, "Arial Black", sans-serif';
+    x.font = font(96);
     x.textAlign = 'center';
     x.textBaseline = 'middle';
     x.fillText(String(i + 1), 64, 70);
@@ -319,7 +311,7 @@ export function mineWorld(): World {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3();
-  const raised = new THREE.Color('#2e4652'), sunk = new THREE.Color('#0d171c'), col = new THREE.Color();
+  const raised = new THREE.Color(C.light), sunk = new THREE.Color(C.deep), col = new THREE.Color();
 
   return {
     group, radius: 3.0,
@@ -352,7 +344,6 @@ export function mineWorld(): World {
 // Wordle Solver: a game of Wordle to play. The answer is drawn at random
 // before the first key. Around the board orbit all the possible answers, one
 // point each; a guess's colours put out the ones that no longer fit.
-const GREEN = '#3fbf74';
 
 /** What the page needs to draw the on-screen keyboard. */
 export interface WordleState {
@@ -420,8 +411,9 @@ export function wordleWorld({ still = false } = {}): World {
   const ROWS = 6, COLS = 5, S = 0.6, N = ANSWERS.length;
   const STAGGER = 0.11, FLIP = 0.34, SHOWN = 4 * STAGGER + FLIP; // a row's colours are all up after SHOWN
   const allowed = new Set([...ANSWERS, ...OTHERS]);
-  const blank = new THREE.Color('#17252d'), typed = new THREE.Color('#2e4652');
-  const shades = [new THREE.Color('#3d4d56'), new THREE.Color('#e2a93a'), new THREE.Color(GREEN)];
+  const blank = new THREE.Color(C.mid), typed = new THREE.Color(C.light);
+  // Absent, present, correct: the same order the project page uses.
+  const shades = [new THREE.Color(C.deep), new THREE.Color(C.moss), new THREE.Color(C.forest)];
   const tileGeo = new RoundedBoxGeometry(0.53, 0.53, 0.14, 3, 0.05);
   const faceGeo = new THREE.PlaneGeometry(0.42, 0.42);
   const letters = new Map<string, THREE.CanvasTexture>();
@@ -431,7 +423,7 @@ export function wordleWorld({ still = false } = {}): World {
       cv.width = cv.height = 128;
       const x = cv.getContext('2d')!;
       x.fillStyle = '#ffffff';
-      x.font = '800 86px Unbounded, "Arial Black", sans-serif';
+      x.font = font(90);
       x.textAlign = 'center';
       x.textBaseline = 'middle';
       x.fillText(ch.toUpperCase(), 64, 70);
@@ -449,7 +441,7 @@ export function wordleWorld({ still = false } = {}): World {
     const x = (c - (COLS - 1) / 2) * S;
     pivot.position.set(x, ((ROWS - 1) / 2 - r) * S, 0);
     const box = new THREE.Mesh(tileGeo, std('#ffffff', { roughness: 0.45, emissive: '#000000' }));
-    const face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ color: '#d5dde0', transparent: true, toneMapped: false, depthWrite: false }));
+    const face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ color: C.card, transparent: true, toneMapped: false, depthWrite: false }));
     face.position.z = 0.072;
     face.visible = false;
     pivot.add(box, face);
@@ -537,8 +529,8 @@ export function wordleWorld({ still = false } = {}): World {
     get wants() { return !!over || cur.length > 0; },
   };
 
-  const ice = new THREE.Color(ICE), green = new THREE.Color(GREEN).multiplyScalar(1.6), col = new THREE.Color();
-  const pale = new THREE.Color('#d5dde0'), ink = new THREE.Color('#071014');
+  const dim = new THREE.Color(C.card), lit = new THREE.Color(C.spark), col = new THREE.Color();
+  const pale = new THREE.Color(C.card), ink = new THREE.Color(C.ink);
   const v = new THREE.Vector3();
   let yaw = 0, won = 0;
 
@@ -568,7 +560,7 @@ export function wordleWorld({ still = false } = {}): World {
         ch = row.word[c];
         flip = Math.sin(Math.PI * p) * (Math.PI / 2);
         shade = p >= 0.5 ? shades[row.colours[c]] : typed;
-        lit = p >= 0.5 ? (row.colours[c] ? 0.22 : 0.03) : 0;
+        lit = p >= 0.5 && row.colours[c] ? 1 : 0;
         // The solved row takes a bow.
         if (r === last && !still) z = 0.22 * Math.sin(Math.PI * clamp((t - solvedAt - c * 0.08) / 0.5));
       } else if (r === rows.length) {
@@ -584,9 +576,8 @@ export function wordleWorld({ still = false } = {}): World {
       tile.pivot.rotation.x = flip;
       tile.pivot.scale.setScalar(pop);
       tile.box.material.color.copy(shade);
-      tile.box.material.emissive.copy(shade).multiplyScalar(lit);
-      // Pale letters on the dark tiles, dark ones on yellow and green.
-      tile.face.material.color.copy(lit > 0.1 ? ink : pale);
+      // Cardstock letters on moss and forest, ink ones on the light tiles.
+      tile.face.material.color.copy(lit ? pale : ink);
       if (ch !== tile.ch) {
         tile.ch = ch;
         tile.face.visible = !!ch;
@@ -609,7 +600,7 @@ export function wordleWorld({ still = false } = {}): World {
       pos[i * 3 + 1] = ring[i * 4 + 2] * (1 + gone * 0.8);
       pos[i * 3 + 2] = Math.sin(a) * rad;
       const mine = i === answer ? won : 0;
-      col.copy(ice).lerp(green, mine);
+      col.copy(dim).lerp(lit, mine);
       tint[i * 4] = col.r; tint[i * 4 + 1] = col.g; tint[i * 4 + 2] = col.b;
       // An answer that no longer fits stays as dust, so the ring keeps its shape.
       const lift = settled ? few : 0;
@@ -629,7 +620,8 @@ export function wordleWorld({ still = false } = {}): World {
 // 2048 Solver: a board that plays itself. Tiles slide and merge as the AI
 // keeps its biggest tile in a corner; each round starts mid-game, so there is
 // always something worth merging.
-const TILE_RAMP = ['#2e2e33', '#3b3a40', '#5a3826', '#763f20', '#93461c', '#b44c17', '#d65a14', '#ff6a1f', '#ff8a3d', '#ffa75e', '#ffc684', '#ffe0b0', '#fff3df', '#ffffff'];
+// Light cardstock for small tiles, through moss, to ink for 2048 and up.
+const TILE_RAMP = ['#F1EBDB', '#D8CCB0', '#B1B497', '#899B7D', '#628363', '#3A6B4A', '#2B5339', '#1F3D2B', '#183222', '#12261A', '#14291D', '#14291D', '#14291D', '#14291D'];
 
 type Board2048 = number[]; // 16 cells of ranks (0 empty, 1 is a 2, 2 is a 4, ...)
 interface Slide { from: number; to: number; rank: number }
@@ -706,10 +698,10 @@ export function solverWorld(): World {
   group.add(board);
   const S = 0.78, half = 1.5 * S;
 
-  const frame = new THREE.Mesh(new RoundedBoxGeometry(4 * S + 0.24, 4 * S + 0.24, 0.16, 3, 0.08), std('#0d0f12', { roughness: 0.7 }));
+  const frame = new THREE.Mesh(new RoundedBoxGeometry(4 * S + 0.24, 4 * S + 0.24, 0.16, 3, 0.08), std(C.card, { roughness: 0.8 }));
   frame.position.z = -0.1;
   board.add(frame);
-  const slots = new THREE.InstancedMesh(new RoundedBoxGeometry(0.68, 0.68, 0.04, 2, 0.06), std('#1a1b1f', { roughness: 0.8 }), 16);
+  const slots = new THREE.InstancedMesh(new RoundedBoxGeometry(0.68, 0.68, 0.04, 2, 0.06), std(C.deep, { roughness: 0.9 }), 16);
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < 16; i++) slots.setMatrixAt(i, m4.makeTranslation((i % 4) * S - half, half - ((i / 4) | 0) * S, -0.01));
   board.add(slots);
@@ -722,8 +714,8 @@ export function solverWorld(): World {
       cv.width = cv.height = 128;
       const x = cv.getContext('2d')!;
       const label = String(2 ** rank);
-      x.fillStyle = rank >= 8 ? '#0a0a0b' : '#ffffff';
-      x.font = `800 ${label.length > 3 ? 40 : label.length > 2 ? 50 : 62}px Unbounded, "Arial Black", sans-serif`;
+      x.fillStyle = rank >= 4 ? C.card : C.ink;
+      x.font = font(label.length > 3 ? 42 : label.length > 2 ? 52 : 66);
       x.textAlign = 'center';
       x.textBaseline = 'middle';
       x.fillText(label, 64, 68);
@@ -787,7 +779,6 @@ export function solverWorld(): World {
       tile.rank = rank;
       const c = colours[Math.min(rank, colours.length) - 1];
       tile.box.material.color.copy(c);
-      tile.box.material.emissive.copy(c).multiplyScalar(rank >= 8 ? 0.35 : 0.04);
       tile.label.material = face(rank);
     }
     return tile;
@@ -847,20 +838,19 @@ export function solverWorld(): World {
 export function balancerWorld(): World {
   const group = new THREE.Group();
   const ring = 2.35, SERVERS = 6, SLOW = 2, CAP = 9;
-  const hub = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), std('#e9fbff', { emissive: ICE, emissiveIntensity: 0.9, roughness: 0.2, flatShading: true }));
+  const hub = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), std(C.light, { roughness: 0.5, flatShading: true }));
   group.add(hub);
-  group.add(atmosphere(0.75, ICE, 1.0));
 
   const spots: THREE.Vector3[] = [], strips: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[] = [];
   for (let i = 0; i < SERVERS; i++) {
     const a = (i / SERVERS) * Math.PI * 2 + Math.PI / 6;
     const pos = new THREE.Vector3(Math.cos(a) * ring, -0.3, Math.sin(a) * ring);
     spots.push(pos);
-    const box = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.8, 0.62, 2, 0.06), std('#16242c', { roughness: 0.4, metalness: 0.5 }));
+    const box = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.8, 0.62, 2, 0.06), std(i === SLOW ? C.ink : C.mid, { roughness: 0.6 }));
     box.position.copy(pos);
     box.lookAt(0, pos.y, 0);
     group.add(box);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.02), glow(i === SLOW ? RED : ICE));
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.02), glow(C.card));
     strip.position.set(0, 0.2, 0.32);
     box.add(strip);
     strips.push(strip);
@@ -899,8 +889,8 @@ export function balancerWorld(): World {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3();
-  const cIce = new THREE.Color(ICE).multiplyScalar(1.5), cAmber = new THREE.Color(AMBER).multiplyScalar(1.5);
-  const qIce = new THREE.Color('#cfefff'), qRed = new THREE.Color(RED);
+  const cIn = new THREE.Color(C.light), cOut = new THREE.Color(C.soft);
+  const qFast = new THREE.Color(C.card), qSlow = new THREE.Color(C.deep);
   let last: number | null = null;
 
   return {
@@ -920,7 +910,7 @@ export function balancerWorld(): World {
         if (f.t < 0.4) p3.copy(top).lerp(hub.position, f.t / 0.4);
         else p3.copy(hub.position).lerp(spots[f.to], (f.t - 0.4) / 0.45).setY(p3.y + 0.35);
         packets.setMatrixAt(m, m4.compose(p3, q, s3.setScalar(1)));
-        packets.setColorAt(m, f.t < 0.4 ? cIce : cAmber);
+        packets.setColorAt(m, f.t < 0.4 ? cIn : cOut);
         m++;
       }
       packets.count = m;
@@ -932,10 +922,11 @@ export function balancerWorld(): World {
         for (let j = 0; j < CAP; j++) {
           p3.copy(spots[i]).setY(0.22 + j * 0.16);
           queue.setMatrixAt(n, m4.compose(p3, q, s3.setScalar(j < sim.q[i] ? 1 : 0.0001)));
-          queue.setColorAt(n, i === SLOW ? qRed : qIce);
+          queue.setColorAt(n, i === SLOW ? qSlow : qFast);
           n++;
         }
-        strips[i].material.color.set(sim.q[i] > 5 ? RED : i === SLOW ? '#ff8a6b' : ICE);
+        // A backed-up server's light turns spark.
+        strips[i].material.color.set(sim.q[i] > 5 ? C.spark : C.card);
       }
       queue.instanceMatrix.needsUpdate = true;
       queue.instanceColor!.needsUpdate = true;
@@ -968,7 +959,7 @@ export function driftWorld(): World {
     return Math.atan2(lerp(tangent[i].z, tangent[j].z, k), lerp(tangent[i].x, tangent[j].x, k));
   };
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.1, 64), std('#04070a', { roughness: 1, metalness: 0 }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.1, 64), std(C.forest, { roughness: 1, metalness: 0 }));
   base.position.y = -0.09;
   group.add(base);
 
@@ -989,11 +980,11 @@ export function driftWorld(): World {
     g.computeVertexNormals();
     return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
   };
-  group.add(strip(-HALF, HALF, 0, () => '#101317'));
-  const kerb = (i: number) => (Math.floor(i / 3) % 2 ? '#7a1f16' : '#4a4743');
+  group.add(strip(-HALF, HALF, 0, () => C.ink));
+  const kerb = (i: number) => (Math.floor(i / 3) % 2 ? C.card : C.moss);
   group.add(strip(-HALF - 0.05, -HALF, 0.004, kerb));
   group.add(strip(HALF, HALF + 0.05, 0.004, kerb));
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.06, HALF * 2).rotateX(-Math.PI / 2), glow('#8a857c'));
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.06, HALF * 2).rotateX(-Math.PI / 2), glow(C.card));
   flag.position.copy(centre[0]).setY(0.006);
   flag.rotation.y = -Math.atan2(tangent[0].z, tangent[0].x);
   group.add(flag);
@@ -1002,12 +993,13 @@ export function driftWorld(): World {
   group.add(cars);
   const sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 6, 4), glow('#ffffff'), CARS * 5);
   group.add(sparks);
-  const rays = new LineSegments2(new LineSegmentsGeometry().setPositions(new Array(5 * 6).fill(0)), new LineMaterial({ color: ICE, linewidth: 1.2, transparent: true, opacity: 0.55 }));
+  const rays = new LineSegments2(new LineSegmentsGeometry().setPositions(new Array(5 * 6).fill(0)), new LineMaterial({ color: C.card, linewidth: 1.2, transparent: true, opacity: 0.55 }));
   rays.frustumCulled = false;
   group.add(rays);
 
   // Each generation: how far every car gets, its pace, how much it weaves, its paint.
-  const WIN_HUE = 0.11;
+  // Early paint is any cardstock or moss; the winning bloodline is spark.
+  const PAINT = [C.light, C.deep, C.soft, C.moss, C.mid].map((c) => new THREE.Color(c)), WIN = new THREE.Color(C.spark);
   const BEST = [0.22, 0.45, 0.7, 1.15, LAPS, LAPS];
   interface Car { reach: number; pace: number; weave: number; freq: number; phase: number; lane: number; colour: THREE.Color; dir: number; slot?: number }
   let gen: Car[] | null = null, cycle = 0, start = 0, length = 0;
@@ -1015,11 +1007,11 @@ export function driftWorld(): World {
     const g = k % GENS, r = rng(k * 29 + 7), learnt = g / (GENS - 1);
     const cars: Car[] = Array.from({ length: CARS }, (_, i) => {
       const reach = i === 0 || r() < learnt * 0.55 ? BEST[g] : BEST[g] * (0.15 + 0.85 * Math.sqrt(r()));
-      const hue = learnt > r() ? WIN_HUE + (r() - 0.5) * 0.04 : r();
+      const colour = learnt > r() ? WIN : PAINT[(r() * PAINT.length) | 0];
       return {
         reach, pace: (0.16 + 0.045 * g) * (0.7 + r() * 0.6),
         weave: 0.11 * (1 - learnt) + 0.015, freq: 2 + r() * 3, phase: r() * 6.3, lane: (r() - 0.5) * 0.12,
-        colour: new THREE.Color().setHSL(((hue % 1) + 1) % 1, 0.85, 0.3), dir: r() < 0.5 ? -1 : 1,
+        colour, dir: r() < 0.5 ? -1 : 1,
       };
     });
     // Finishers park in rows of three just past the flag, in the order they arrive.
@@ -1029,7 +1021,7 @@ export function driftWorld(): World {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3(), e3 = new THREE.Vector3();
-  const wreck = new THREE.Color('#1c2024'), up = new THREE.Vector3(0, 1, 0);
+  const wreck = new THREE.Color(C.inkSoft), up = new THREE.Vector3(0, 1, 0);
 
   return {
     group, radius: 2.3,
@@ -1089,13 +1081,13 @@ export function driftWorld(): World {
 export function mazeWorld(): World {
   const group = new THREE.Group();
   const N = 11, S = 0.42, half = (N * S) / 2, H = 0.26;
-  const base = new THREE.Mesh(new RoundedBoxGeometry(N * S + 0.36, 0.14, N * S + 0.36, 2, 0.06), std('#0a1216'));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(N * S + 0.36, 0.14, N * S + 0.36, 2, 0.06), std(C.forest));
   base.position.y = -0.08;
   group.add(base);
 
   // Horizontal walls first ((N + 1) rows of N), then vertical (N rows of N + 1).
   const HW = (N + 1) * N, WALLS = HW + N * (N + 1);
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std('#2a5260', { emissive: '#0e3340', emissiveIntensity: 0.6, roughness: 0.4 }), WALLS);
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std(C.ink, { roughness: 0.7 }), WALLS);
   group.add(walls);
   const floor = new THREE.InstancedMesh(new THREE.PlaneGeometry(S * 0.9, S * 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N * N);
   group.add(floor);
@@ -1141,7 +1133,7 @@ export function mazeWorld(): World {
   };
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
-  const cBase = new THREE.Color('#0f1c22'), cSeen = new THREE.Color('#1f6b7c'), cFlash = new THREE.Color(ICE), cPath = new THREE.Color(AMBER).multiplyScalar(1.3), col = new THREE.Color();
+  const cBase = new THREE.Color(C.light), cSeen = new THREE.Color('#B1BEA8'), cFlash = new THREE.Color(C.moss), cPath = new THREE.Color(C.spark), col = new THREE.Color();
 
   return {
     group, radius: 3.1,
@@ -1187,7 +1179,7 @@ export function cubeWorld({ still = false } = {}): World {
   group.add(cube);
   const SP = 0.86;
   const body = new RoundedBoxGeometry(0.82, 0.82, 0.82, 3, 0.09);
-  const plastic = std('#0b0f12', { roughness: 0.35, metalness: 0.1 });
+  const plastic = std(C.ink, { roughness: 0.6, metalness: 0 });
   const sticker = new THREE.ShapeGeometry((() => {
     const s = new THREE.Shape(), w = 0.33, r = 0.08;
     s.moveTo(-w + r, -w); s.lineTo(w - r, -w); s.quadraticCurveTo(w, -w, w, -w + r);
@@ -1199,7 +1191,7 @@ export function cubeWorld({ still = false } = {}): World {
     ['x', 1, '#e8483f', [0, Math.PI / 2, 0]], ['x', -1, '#ff8a2a', [0, -Math.PI / 2, 0]],
     ['y', 1, '#f2f6f5', [-Math.PI / 2, 0, 0]], ['y', -1, '#ffd23f', [Math.PI / 2, 0, 0]],
     ['z', 1, '#2f7bf0', [0, 0, 0]], ['z', -1, '#23b26d', [0, Math.PI, 0]],
-  ] as [Axis, number, string, [number, number, number]][]).map(([axis, sign, c, rot]) => ({ axis, sign, rot, mat: std(c, { roughness: 0.3, emissive: c, emissiveIntensity: 0.12 }) }));
+  ] as [Axis, number, string, [number, number, number]][]).map(([axis, sign, c, rot]) => ({ axis, sign, rot, mat: std(c, { roughness: 0.4 }) }));
 
   const cubies: THREE.Group[] = [];
   for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
@@ -1281,21 +1273,21 @@ export function bookWorld(): World {
   const group = new THREE.Group();
   const TICK = 0.3, VIEW = 9, UNIT = 0.07, CAPQ = 22, Y0 = -0.95, MAX = 320, rand = rng(23);
 
-  const base = new THREE.Mesh(new RoundedBoxGeometry(VIEW * 2 * TICK + 0.6, 0.1, 0.8, 2, 0.03), std('#070b0e', { roughness: 0.9, metalness: 0.2 }));
+  const base = new THREE.Mesh(new RoundedBoxGeometry(VIEW * 2 * TICK + 0.6, 0.1, 0.8, 2, 0.03), std(C.forest, { roughness: 0.9, metalness: 0 }));
   base.position.y = Y0 - 0.06;
   group.add(base);
-  const ticks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.05).rotateX(-Math.PI / 2), glow('#1f2a30'), VIEW * 2 + 3);
+  const ticks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.05).rotateX(-Math.PI / 2), glow(C.moss), VIEW * 2 + 3);
   ticks.position.set(0, Y0 + 0.002, 0.26);
   group.add(ticks);
-  const midMark = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.62).rotateX(-Math.PI / 2), glow('#8a857c'));
+  const midMark = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.62).rotateX(-Math.PI / 2), glow(C.spark));
   midMark.position.y = Y0 + 0.004;
   group.add(midMark);
 
   const orders = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1, 0.24), std('#ffffff', { roughness: 0.5 }), MAX);
   group.add(orders);
-  const shots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), glow('#ffffff'), 8);
+  const shots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 8), glow(C.light), 8);
   group.add(shots);
-  const sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 6, 4), glow('#ffffff'), 160);
+  const sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 6, 4), glow(C.card), 160);
   group.add(sparks);
 
   // The book maps a price to its queue of orders; a level only ever holds one side.
@@ -1394,8 +1386,8 @@ export function bookWorld(): World {
   }
 
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), c = new THREE.Color();
-  const tone: Record<number, THREE.Color> = { [BID]: new THREE.Color('#3a93ab'), [ASK]: new THREE.Color('#b9772c') };
-  const hot = new THREE.Color('#ffffff').multiplyScalar(1.6);
+  const tone: Record<number, THREE.Color> = { [BID]: new THREE.Color(C.moss), [ASK]: new THREE.Color(C.deep) };
+  const hot = new THREE.Color(C.light);
   let last: number | null = null;
 
   return {
@@ -1462,7 +1454,8 @@ export function bookWorld(): World {
 // image of the disk's far side wrapped around it, and a thin photon ring.
 const HEAT = /* glsl */ `
   vec3 heat(float t) {
-    vec3 a = vec3(1.0, 0.95, 0.86), b = vec3(1.0, 0.68, 0.24), c = vec3(0.95, 0.32, 0.09), d = vec3(0.32, 0.06, 0.03);
+    // Cardstock at the inner edge, through moss, to forest at the rim.
+    vec3 a = vec3(0.95, 0.92, 0.86), b = vec3(0.85, 0.8, 0.69), c = vec3(0.23, 0.42, 0.29), d = vec3(0.12, 0.24, 0.17);
     return t < 0.22 ? mix(a, b, t / 0.22) : t < 0.6 ? mix(b, c, (t - 0.22) / 0.38) : mix(c, d, (t - 0.6) / 0.4);
   }
 `;
@@ -1519,7 +1512,7 @@ export function blackHoleWorld(): World {
   group.add(tilt);
   const RH = 1.5, IN = 2.5, OUT = 7.2;
 
-  tilt.add(new THREE.Mesh(new THREE.SphereGeometry(RH, 64, 48), new THREE.MeshBasicMaterial({ color: '#000000' })));
+  tilt.add(new THREE.Mesh(new THREE.SphereGeometry(RH, 64, 48), new THREE.MeshBasicMaterial({ color: C.ink })));
 
   const N = 48000, rand = rng(77);
   const g = new THREE.BufferGeometry();
@@ -1548,7 +1541,7 @@ export function blackHoleWorld(): World {
 
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(RH * 1.02, RH * 1.06, 160),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(1.3), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: C.spark, toneMapped: false, depthWrite: false }),
   );
   group.add(ring);
   const q = new THREE.Quaternion();
