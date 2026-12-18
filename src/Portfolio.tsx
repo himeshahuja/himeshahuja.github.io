@@ -73,6 +73,18 @@ const projects = [
     verb: 'Read the engine',
     play: 'https://github.com/himeshahuja/limit-order-book',
   },
+  {
+    title: 'Docker Load Test',
+    text: 'A Go load tester that ramps traffic until a service breaks, running here in WebAssembly.',
+    verb: 'Find the breaking point',
+    play: 'https://himeshahuja.github.io/docker-load-test/',
+  },
+  {
+    title: 'Coach',
+    text: 'C++ interview problems, compiled with clang and tested right in the browser.',
+    verb: 'Solve LRU Cache',
+    play: 'https://himeshahuja.github.io/coach/',
+  },
 ];
 
 const WORDLE = projects.findIndex((p) => p.title === 'Wordle Solver');

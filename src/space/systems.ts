@@ -1450,6 +1450,164 @@ export function bookWorld(): World {
   };
 }
 
+// Docker Load Test: the breaking-point search. Load doubles from one column to
+// the next (1x, 2x, 4x ...); requests stream into each column as it is tried
+// and its p95 latency rises under a glass ceiling. The first level to reach the
+// ceiling is topped in spark, then the search starts over.
+export function loadWorld(): World {
+  const group = new THREE.Group();
+  const LEVELS = 6, GAP = 0.62, W = 0.4, Y0 = -1.1, CEIL = 2, TRY = 1.4, HOLD = 2.6;
+  const P = LEVELS * TRY + HOLD;
+  // p95 as a share of the ceiling at each level: flat, then the knee.
+  const p95 = [0.12, 0.15, 0.21, 0.34, 0.6, 1.08];
+  const BROKE = p95.findIndex((v) => v >= 1);
+  const x0 = -((LEVELS - 1) * GAP) / 2;
+
+  const base = new THREE.Mesh(new RoundedBoxGeometry(LEVELS * GAP + 0.4, 0.1, 0.9, 2, 0.03), std(C.forest, { roughness: 0.9, metalness: 0 }));
+  base.position.y = Y0 - 0.05;
+  group.add(base);
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(LEVELS * GAP + 0.4, 0.02, 0.9),
+    new THREE.MeshBasicMaterial({ color: C.light, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }),
+  );
+  ceiling.position.y = Y0 + CEIL;
+  group.add(ceiling);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(LEVELS * GAP + 0.4, 0.025, 0.025), glow(C.card));
+  edge.position.set(0, ceiling.position.y, 0.45);
+  group.add(edge);
+
+  const bars = Array.from({ length: LEVELS }, (_, i) => {
+    const bar = new THREE.Mesh(new RoundedBoxGeometry(W, 1, W, 1, 0.02), std(C.deep, { roughness: 0.6 }));
+    bar.position.x = x0 + i * GAP;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.05, W + 0.03), glow(C.light));
+    cap.position.x = bar.position.x;
+    group.add(bar, cap);
+    return { bar, cap };
+  });
+
+  const MAXP = 120;
+  const packets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 8, 6), glow(C.light), MAXP);
+  group.add(packets);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3();
+  const src = new THREE.Vector3(0, Y0 + CEIL + 1.1, 0);
+
+  const height = (i: number, tau: number) => {
+    const start = i * TRY;
+    if (tau < start) return 0;
+    return easeOut((tau - start) / (TRY * 0.8)) * p95[i] * CEIL;
+  };
+
+  return {
+    group, radius: 2.8,
+    update(t) {
+      group.rotation.y = Math.sin(t * 0.25) * 0.5;
+      const tau = t % P;
+      const done = tau >= (BROKE + 1) * TRY;
+      bars.forEach(({ bar, cap }, i) => {
+        // The search stops at the first level that broke.
+        const h = Math.max(0.001, i > BROKE ? 0 : Math.min(height(i, tau), CEIL + 0.2));
+        bar.scale.y = h;
+        bar.position.y = Y0 + h / 2;
+        cap.position.y = Y0 + h + 0.025;
+        bar.visible = cap.visible = h > 0.01;
+        const hit = i === BROKE && done;
+        cap.material.color.set(hit ? C.spark : C.light);
+        cap.scale.setScalar(hit ? 1 + 0.08 * Math.sin(t * 6) : 1);
+      });
+      // Requests rain into the level being tried, twice as many each step.
+      const level = Math.min(BROKE, Math.floor(tau / TRY));
+      let n = 0;
+      if (!done) {
+        const rate = 2 ** level * 1.6, x = x0 + level * GAP;
+        for (let k = 0; k < Math.min(MAXP, Math.ceil(rate * 2)); k++) {
+          const f = ((tau * rate * 0.5 + k / (rate * 2)) * 1) % 1;
+          const jitter = Math.sin(k * 12.9898) * 0.12;
+          p3.set(lerp(src.x, x + jitter, f), lerp(src.y, Y0 + height(level, tau), f), Math.cos(k * 7.1) * 0.12);
+          packets.setMatrixAt(n++, m4.compose(p3, q, s3.setScalar(1)));
+        }
+      }
+      packets.count = n;
+      packets.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+// Coach: a C++ file being written in the browser. Lines of code type in on a
+// forest slab, then the tests run down the side and turn green one by one;
+// once every check passes, the verdict lights in spark and the file starts over.
+export function coachWorld(): World {
+  const group = new THREE.Group();
+  const slab = new THREE.Group();
+  group.add(slab);
+  const LINES = [0.5, 1.4, 1.9, 1.1, 0, 1.7, 2.2, 1.3, 0.6, 0, 1.2, 2.0, 0.5];
+  const INDENT = [0, 1, 2, 2, 0, 1, 2, 2, 1, 0, 1, 2, 0];
+  const CHECKS = 8, LH = 0.24, TYPE = 0.32, CHECK = 0.3, HOLD = 2.4;
+  const P = LINES.length * TYPE + 0.6 + CHECKS * CHECK + HOLD;
+  const top = ((LINES.length - 1) * LH) / 2;
+
+  const board = new THREE.Mesh(new RoundedBoxGeometry(3.7, LINES.length * LH + 0.5, 0.12, 2, 0.03), std(C.forestDeep, { roughness: 0.85, metalness: 0 }));
+  board.position.set(-0.35, 0, -0.07);
+  slab.add(board);
+  const gutter = new THREE.Mesh(new RoundedBoxGeometry(0.62, LINES.length * LH + 0.5, 0.12, 2, 0.03), std(C.forest, { roughness: 0.85, metalness: 0 }));
+  gutter.position.set(1.85, 0, -0.07);
+  slab.add(gutter);
+
+  const lineGeo = new THREE.BoxGeometry(1, 0.07, 0.02).translate(0.5, 0, 0);
+  const lines = LINES.map((len, i) => {
+    const m = new THREE.Mesh(lineGeo, glow(INDENT[i] === 0 ? C.soft : C.card));
+    m.position.set(-1.95 + INDENT[i] * 0.22, top - i * LH, 0.01);
+    m.userData.len = len;
+    slab.add(m);
+    return m;
+  });
+  const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.02), glow(C.spark));
+  slab.add(cursor);
+
+  const checkTop = ((CHECKS - 1) * 0.3) / 2 + 0.25;
+  const checks = Array.from({ length: CHECKS }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.04), glow(C.mid));
+    m.position.set(1.85, checkTop - i * 0.3, 0.01);
+    slab.add(m);
+    return m;
+  });
+  const verdict = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.04), glow(C.mid));
+  verdict.position.set(1.85, checkTop - CHECKS * 0.3 - 0.05, 0.01);
+  slab.add(verdict);
+
+  const v = new THREE.Vector3();
+  let yaw = 0, pitch = 0;
+  const faceCamera = (camera?: THREE.Camera) => {
+    if (!camera || !group.parent) return;
+    group.parent.worldToLocal(camera.getWorldPosition(v)).sub(group.position);
+    yaw = Math.atan2(v.x, v.z);
+    pitch = -Math.atan2(v.y, Math.hypot(v.x, v.z)) * 0.6;
+    slab.rotation.set(pitch, yaw, 0);
+  };
+
+  return {
+    group, radius: 2.7,
+    face: faceCamera,
+    update(t, _dt, camera) {
+      faceCamera(camera);
+      slab.rotation.y = yaw + Math.sin(t * 0.3) * 0.15;
+      const tau = t % P;
+      const typed = tau / TYPE;
+      lines.forEach((m, i) => {
+        const p = clamp(typed - i);
+        m.scale.x = Math.max(0.0001, m.userData.len * p);
+        m.visible = p > 0 && m.userData.len > 0;
+      });
+      const cur = Math.min(LINES.length - 1, Math.floor(typed));
+      const l = lines[cur];
+      cursor.position.set(l.position.x + l.userData.len * clamp(typed - cur) + 0.04, l.position.y, 0.02);
+      cursor.visible = typed < LINES.length + 1 && Math.sin(t * 9) > -0.3;
+      const run = (tau - LINES.length * TYPE - 0.6) / CHECK;
+      checks.forEach((c, i) => c.material.color.set(run > i + 1 ? C.card : run > i ? C.moss : C.mid));
+      verdict.material.color.set(run > CHECKS + 0.4 ? C.spark : C.mid);
+    },
+  };
+}
+
 // Where every route ends: a black hole with a hot accretion disk, the lensed
 // image of the disk's far side wrapped around it, and a thin photon ring.
 const HEAT = /* glsl */ `
@@ -1555,4 +1713,4 @@ export function blackHoleWorld(): World {
   };
 }
 
-export const WORLDS: ((opts: { still: boolean }) => World)[] = [mapWorld, driftWorld, raftWorld, mineWorld, wordleWorld, solverWorld, balancerWorld, mazeWorld, cubeWorld, bookWorld];
+export const WORLDS: ((opts: { still: boolean }) => World)[] = [mapWorld, driftWorld, raftWorld, mineWorld, wordleWorld, solverWorld, balancerWorld, mazeWorld, cubeWorld, bookWorld, loadWorld, coachWorld];

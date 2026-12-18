@@ -184,5 +184,4 @@ Checked against this standard on 2026-12-18.
 
 **To do**
 
-- [ ] **Coach and Docker Load Test cards:** add both to `projects` in `src/Portfolio.tsx` and the README's project table, each with a world in `src/space/systems.ts`, once their demo pages are live.
 - [ ] **Limit Order Book card:** links to the GitHub repo until its demo page is live, then to `https://himeshahuja.github.io/limit-order-book/`.

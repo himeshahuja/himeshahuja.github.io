@@ -19,7 +19,7 @@ import { C } from './systems';
 
 const SPARK = C.spark;
 // Where the worlds sit, one per project: along one arm, spiralling in toward the core.
-const RADII = [52, 47, 42.5, 38, 34, 30, 26, 22, 18, 14];
+const RADII = [55, 50, 45.5, 41, 37, 33, 29, 25.5, 22, 18.5, 15, 11.5];
 const CLEAR = 4.8;
 // The end of the route: a black hole out beyond the galaxy's rim.
 const END = new THREE.Vector3(0, 95, 280);

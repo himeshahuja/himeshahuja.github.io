@@ -41,6 +41,8 @@ Open **https://himeshahuja.github.io/** and scroll.
 | [Maze Solver](https://himeshahuja.github.io/maze-solver/) | Carves mazes and races DFS, BFS and A* through them |
 | [Rubik's Cube](https://himeshahuja.github.io/rubiks-cube/) | A 3D cube to turn by dragging, with a Kociemba two-phase solver |
 | [Limit Order Book](https://github.com/himeshahuja/limit-order-book) | A C++ matching engine that fills orders by price, then by time |
+| [Docker Load Test](https://himeshahuja.github.io/docker-load-test/) | A Go load tester that ramps traffic until a service breaks, run in WebAssembly |
+| [Coach](https://himeshahuja.github.io/coach/) | C++ interview problems, compiled with clang and tested in the browser |
 
 ## Implementation
 
@@ -48,8 +50,8 @@ The page is two layers: a fixed Three.js canvas behind everything, and ordinary 
 
 - **The galaxy** (`src/space/galaxy.ts`) is a barred spiral of about 140,000 points: two logarithmic arms at a 19° pitch, a bulge, star-forming knots and a faint haze, all drawn by one point shader with additive blending. Stars are cardstock tones on a forest-deep sky; knots and haze are moss.
 - **The star graph** (`src/space/graph.ts`): 2,200 of the stars, plus one node per project world, are joined to their nearest neighbours. The hero's click-to-route and the tour between worlds both run A* on this graph with straight-line distance as the heuristic. `SignalPoints` lights each explored star in turn and then the route in spark.
-- **The tour** (`src/space/Space.ts`): the ten worlds sit along one arm, spiralling in toward the core. The camera rides a smoothed copy of the A* route between neighbouring worlds, framed on the right-hand view of the work section, then swings out to an edge-on view of the galaxy under the experience route and on to the black hole.
-- **The worlds** (`src/space/systems.ts`) are each built in code from what the project does: a planet of roads with A* between cities, a circuit of evolving cars, a five-server Raft ring whose leader keeps crashing, a Minesweeper board solved by deduction, a playable Wordle board, a self-playing 2048 board, a load balancer with one slow server, a maze carved by DFS and flooded by BFS, a turning Rubik's cube and a live limit order book. Their colours match each project's own page.
+- **The tour** (`src/space/Space.ts`): the twelve worlds sit along one arm, spiralling in toward the core. The camera rides a smoothed copy of the A* route between neighbouring worlds, framed on the right-hand view of the work section, then swings out to an edge-on view of the galaxy under the experience route and on to the black hole.
+- **The worlds** (`src/space/systems.ts`) are each built in code from what the project does: a planet of roads with A* between cities, a circuit of evolving cars, a five-server Raft ring whose leader keeps crashing, a Minesweeper board solved by deduction, a playable Wordle board, a self-playing 2048 board, a load balancer with one slow server, a maze carved by DFS and flooded by BFS, a turning Rubik's cube, a live limit order book, load levels climbing to a latency ceiling, and a C++ file typing in until its tests pass. Their colours match each project's own page.
 - **The black hole** is a particle disk with the lensed image of its far side wrapped round the shadow, and a spark photon ring.
 
 The design is Cardstock & Forest ([`DESIGN.md`](DESIGN.md)): the words sit on cardstock panels, the sky is forest-deep, the type is Jost 200/300, and paper grain lies over the whole screen. Rendering uses no tone mapping or bloom, so the canvas shows the token colours exactly. Visitors who prefer reduced motion get still frames of each world, and on small screens the work list moves above the view.
