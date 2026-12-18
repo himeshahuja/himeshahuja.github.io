@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import StarCursor from './StarCursor.jsx';
-import StarTrails from './StarTrails.jsx';
+import StarCursor from './StarCursor';
+import StarTrails from './StarTrails';
+import type Space from './space/Space';
+import type { WordleGame, WordleState } from './space/systems';
 
 const GITHUB = 'https://github.com/himeshahuja';
 const RESUME = '/HimeshAhujaResume.pdf';
@@ -41,6 +43,12 @@ const projects = [
     play: 'https://himeshahuja.github.io/wordle-solver/',
   },
   {
+    title: '2048 Solver',
+    text: 'An expectimax AI that looks a few moves ahead and keeps its biggest tile in the corner.',
+    verb: 'Watch it merge',
+    play: 'https://himeshahuja.github.io/2048-solver/',
+  },
+  {
     title: 'Load Balancer',
     text: 'Six routing algorithms, one slow server, and what each choice does to tail latency.',
     verb: 'Route the traffic',
@@ -78,13 +86,15 @@ const jobs = [
 ];
 
 // The stars each leg of that route hops through, as [along 0–100, across 0–24].
-const LEGS = [
+const LEGS: Hop[][] = [
   [[0, 12], [18, 5], [41, 17], [63, 7], [84, 15], [100, 12]],
   [[0, 12], [22, 18], [47, 6], [71, 16], [100, 12]],
   [[0, 12], [16, 6], [38, 15], [59, 4], [80, 14], [100, 12]],
 ];
 
-function Leg({ hops }) {
+type Hop = [along: number, across: number];
+
+function Leg({ hops }: { hops: Hop[] }) {
   const across = hops.map(([x, y]) => `${x},${y}`).join(' ');
   const down = hops.map(([x, y]) => `${12 + (y - 12) * 0.6},${x}`).join(' ');
   return (
@@ -111,38 +121,39 @@ function Arrow({ out = false }) {
 }
 
 export default function Portfolio() {
-  const host = useRef(null);
-  const work = useRef(null);
-  const stage = useRef(null);
-  const view = useRef(null);
-  const jobsRef = useRef(null);
-  const jobsView = useRef(null);
-  const school = useRef(null);
-  const schoolView = useRef(null);
-  const end = useRef(null);
-  const bar = useRef(null);
-  const space = useRef(null);
-  const wordle = useRef(null);
+  const host = useRef<HTMLDivElement>(null);
+  const work = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const jobsRef = useRef<HTMLElement>(null);
+  const jobsView = useRef<HTMLDivElement>(null);
+  const school = useRef<HTMLElement>(null);
+  const schoolView = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const space = useRef<Space | null>(null);
+  const wordle = useRef<WordleGame | null>(null);
   const [active, setActive] = useState(0);
-  const [game, setGame] = useState({ keys: {}, over: null, answer: null });
+  const [game, setGame] = useState<WordleState>({ keys: {}, over: null, answer: null, guesses: 0 });
   const [live, setLive] = useState(false);
   const [touch] = useState(() => window.matchMedia('(hover: none)').matches);
 
   // The galaxy loads after the words, once the fonts are in.
   useEffect(() => {
-    let alive = true, s = null, ro = null;
+    let alive = true, s: Space | null = null, ro: ResizeObserver | null = null;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fonts = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
-    Promise.all([import('./space/Space.js'), fonts])
+    Promise.all([import('./space/Space'), fonts])
       .then(([{ default: Space }]) => {
         if (!alive) return;
-        s = new Space(host.current, { reduced, onActive: setActive });
-        space.current = s;
-        const w = s.worlds.find((x) => x.game);
+        const sp = new Space(host.current!, { reduced, onActive: setActive });
+        s = sp;
+        space.current = sp;
+        const w = sp.worlds.find((x) => x.game)!;
         w.onChange = setGame;
-        wordle.current = w.game;
-        s.layout({ work: work.current, workStage: stage.current, workView: view.current, jobs: jobsRef.current, jobsView: jobsView.current, school: school.current, schoolView: schoolView.current, end: end.current });
-        ro = new ResizeObserver(() => s.measure());
+        wordle.current = w.game!;
+        sp.layout({ work: work.current!, workStage: stage.current!, workView: view.current!, jobs: jobsRef.current!, jobsView: jobsView.current!, school: school.current!, schoolView: schoolView.current!, end: end.current! });
+        ro = new ResizeObserver(() => sp.measure());
         ro.observe(document.body);
         document.documentElement.classList.add('gl');
         setLive(true);
@@ -172,7 +183,7 @@ export default function Portfolio() {
     const check = () => {
       raf = 0;
       const hit = document.elementFromPoint(innerWidth / 2, 12);
-      bar.current.dataset.ink = hit?.closest('[data-ink]')?.dataset.ink || 'light';
+      bar.current!.dataset.ink = hit?.closest<HTMLElement>('[data-ink]')?.dataset.ink || 'light';
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
     addEventListener('scroll', onScroll, { passive: true });
@@ -183,10 +194,10 @@ export default function Portfolio() {
   // While the Wordle world is on stage, the keyboard plays it.
   useEffect(() => {
     if (active !== WORDLE) return;
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       const g = wordle.current;
       if (!g || e.metaKey || e.ctrlKey || e.altKey) return;
-      const r = work.current.getBoundingClientRect();
+      const r = work.current!.getBoundingClientRect();
       if (r.top > innerHeight / 2 || r.bottom < innerHeight / 2) return;
       if (e.key === 'Enter') {
         // Enter still follows a focused link unless a guess is waiting on it.
@@ -201,14 +212,14 @@ export default function Portfolio() {
     return () => removeEventListener('keydown', onKey);
   }, [active]);
 
-  const goTo = useCallback((i) => {
-    const top = work.current.offsetTop + i * stage.current.offsetHeight;
+  const goTo = useCallback((i: number) => {
+    const top = work.current!.offsetTop + i * stage.current!.offsetHeight;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
   }, []);
 
-  const onHeroClick = (e) => {
-    if (e.target.closest('a, button')) return;
+  const onHeroClick = (e: React.MouseEvent) => {
+    if ((e.target as Element).closest('a, button')) return;
     space.current?.pick(e.clientX, e.clientY);
   };
 

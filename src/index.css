@@ -1098,6 +1098,22 @@ html.js [data-reveal].is-in {
   }
 }
 
+/* On short desktop screens the project list shares the column with the
+   title and the blurb, so each row gets an equal share of what is left. */
+@media (min-width: 1001px) and (max-height: 960px) {
+  .work-index li {
+    min-height: clamp(28px, calc((100svh - 490px) / var(--n)), 42px);
+  }
+
+  .work-index button {
+    line-height: 1.2;
+  }
+
+  .work-index .demo {
+    height: clamp(28px, calc((100svh - 490px) / var(--n)), 40px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -5,17 +5,17 @@ const MOTE_COLOURS = ['#ffffff', '#cfe4ff', '#9fe8ff', '#ffb23f'];
 // The pointer as a small four-point star that leaves a wake of stardust and
 // throws a few sparks on a click. Only for a mouse or trackpad.
 export default function StarCursor() {
-  const star = useRef(null);
-  const dust = useRef(null);
+  const star = useRef<HTMLDivElement>(null);
+  const dust = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const root = document.documentElement;
     root.classList.add('star-cursor');
-    const el = star.current;
-    const cv = dust.current;
-    const ctx = cv.getContext('2d');
+    const el = star.current!;
+    const cv = dust.current!;
+    const ctx = cv.getContext('2d')!;
 
     const size = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -26,20 +26,20 @@ export default function StarCursor() {
     size();
     addEventListener('resize', size);
 
-    const motes = [];
+    const motes: { x: number; y: number; vx: number; vy: number; life: number; size: number; colour: string }[] = [];
     let x = -100, y = -100, lx = x, ly = y, hot = false, down = false, spin = 0, last = performance.now(), raf = 0;
 
-    const spark = (px, py, speed) => {
+    const spark = (px: number, py: number, speed: number) => {
       const a = Math.random() * Math.PI * 2;
       motes.push({
         x: px, y: py, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
         life: 1, size: 1 + Math.random() * 2.2, colour: MOTE_COLOURS[(Math.random() * MOTE_COLOURS.length) | 0],
       });
     };
-    const onMove = (e) => {
+    const onMove = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
-      hot = !!e.target.closest?.('a, button');
+      hot = !!(e.target as Element).closest?.('a, button');
       el.style.opacity = '1';
       if (still) return;
       // One mote for every few pixels travelled.
@@ -54,7 +54,7 @@ export default function StarCursor() {
     const onUp = () => { down = false; };
     const onLeave = () => { el.style.opacity = '0'; };
 
-    const frame = (now) => {
+    const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;

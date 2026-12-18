@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { rng } from './graph.js';
+import { rng } from './graph';
 
 export const GALAXY_R = 60;
 // The bar the two main arms grow from, and how tightly they wind.
 const BAR = 7;
 const PITCH = Math.tan((19 * Math.PI) / 180);
-export const armAngle = (r, arm) => Math.log(Math.max(r, BAR) / BAR) / PITCH + arm * Math.PI;
+export const armAngle = (r: number, arm: number) => Math.log(Math.max(r, BAR) / BAR) / PITCH + arm * Math.PI;
 
-const gauss = (rand) => {
+type Rand = () => number;
+
+const gauss = (rand: Rand) => {
   const u = Math.max(rand(), 1e-9), v = rand();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 };
@@ -20,7 +22,7 @@ const COLOURS = {
   gasIn: ['#ffb070', '#ffc58a'],
   gasOut: ['#2f6fd0', '#3d86e0', '#4aa3dc', '#2f6fd0'],
 };
-const pick = (list, rand) => new THREE.Color(list[(rand() * list.length) | 0]);
+const pick = (list: string[], rand: Rand) => new THREE.Color(list[(rand() * list.length) | 0]);
 
 const STAR_VERT = /* glsl */ `
   uniform float uTime;
@@ -85,7 +87,8 @@ export function starMaterial({ soft = 0.25, near = 2, blending = THREE.AdditiveB
   return m;
 }
 
-function pointsGeometry(count, fill) {
+// `fill` places one point and returns its size, or null to skip it.
+function pointsGeometry(count: number, fill: (p: THREE.Vector3, c: THREE.Color) => number | null) {
   const position = new Float32Array(count * 3);
   const colour = new Float32Array(count * 3);
   const size = new Float32Array(count);
@@ -110,7 +113,7 @@ function pointsGeometry(count, fill) {
 }
 
 // A point on (or between) the arms at radius r.
-export function diskPoint(rand, p, R, arms, spread = 1) {
+export function diskPoint(rand: Rand, p: THREE.Vector3, R: number, spread = 1) {
   const r = Math.min(-Math.log(1 - rand() * 0.985) * R * 0.3 + BAR * 0.6, R * 1.08);
   let theta;
   if (rand() < 0.78) {
@@ -127,9 +130,13 @@ export function diskPoint(rand, p, R, arms, spread = 1) {
 
 // The galaxy: a barred spiral with a warm bulge, blue arms, pink star-forming
 // knots and a haze of gas. `clear` holds points to keep empty.
-export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [], seed = 7, scale = 1 } = {}) {
+/** A point to keep clear of stars, with its radius squared. */
+export type Clearing = THREE.Vector3 & { r2: number };
+export interface StarField { group: THREE.Group; materials: THREE.ShaderMaterial[] }
+
+export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [] as Clearing[], seed = 7, scale = 1 } = {}): StarField {
   const rand = rng(seed);
-  const blocked = (p) => clear.some((c) => p.distanceToSquared(c) < c.r2);
+  const blocked = (p: THREE.Vector3) => clear.some((c) => p.distanceToSquared(c) < c.r2);
   const group = new THREE.Group();
 
   const stars = pointsGeometry(count, (p, c) => {
@@ -144,7 +151,7 @@ export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [], seed = 7
       c.copy(pick(COLOURS.core, rand)).multiplyScalar(0.5);
       size = 0.1 + rand() * 0.14;
     } else {
-      const r = diskPoint(rand, p, R, 2);
+      const r = diskPoint(rand, p, R);
       const t = r / R;
       c.copy(pick(t < 0.18 ? COLOURS.core : rand() < 0.42 ? COLOURS.young : COLOURS.disk, rand));
       if (t < 0.18) c.multiplyScalar(0.6);
@@ -159,10 +166,10 @@ export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [], seed = 7
   group.add(starPoints);
 
   // Star-forming knots strung along the arms.
-  const knots = [];
+  const knots: THREE.Vector3[] = [];
   for (let i = 0; i < Math.round(count / 540); i++) {
     const p = new THREE.Vector3();
-    diskPoint(rand, p, R, 2, 0.6);
+    diskPoint(rand, p, R, 0.6);
     if (p.length() > BAR * 1.6) knots.push(p);
   }
   const knotGeo = pointsGeometry(knots.length * 26, (p, c) => {
@@ -178,7 +185,7 @@ export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [], seed = 7
   const gasCount = Math.round(count / 28);
   const gasGeo = pointsGeometry(gasCount, (p, c) => {
     if (rand() < 0.2) p.set(gauss(rand) * 4, gauss(rand) * 1.2, gauss(rand) * 3);
-    else diskPoint(rand, p, R, 2, 0.8);
+    else diskPoint(rand, p, R, 0.8);
     const t = p.length() / R;
     c.copy(pick(t < 0.2 ? COLOURS.gasIn : COLOURS.gasOut, rand)).multiplyScalar((t < 0.2 ? 0.05 : 0.028) + rand() * 0.018);
     return (3.6 + rand() * 4.4) * scale;
@@ -187,12 +194,12 @@ export function buildGalaxy({ count = 140000, R = GALAXY_R, clear = [], seed = 7
   gasMat.uniforms.uTwinkle.value = 0;
   group.add(new THREE.Points(gasGeo, gasMat));
 
-  const materials = group.children.map((o) => o.material);
+  const materials = group.children.map((o) => (o as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>).material);
   return { group, materials };
 }
 
 // The far sky: a shell of distant stars and a few other galaxies.
-export function buildSky({ count = 7000 } = {}) {
+export function buildSky({ count = 7000 } = {}): StarField {
   const rand = rng(91);
   const group = new THREE.Group();
   const shell = pointsGeometry(count, (p, c) => {
@@ -265,8 +272,10 @@ const SIGNAL_VERT = /* glsl */ `
   }
 `;
 
-export class SignalPoints extends THREE.Points {
-  constructor(positions, { size = 0.3, idle = '#dfe9ff', seen = '#8fe3ff', path = '#ffb23f', idleAlpha = 0.85, near = 2, maxPx = 14 } = {}) {
+export class SignalPoints extends THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  private touched: number[];
+
+  constructor(positions: Float32Array, { size = 0.3, idle = '#dfe9ff', seen = '#8fe3ff', path = '#ffb23f', idleAlpha = 0.85, near = 2, maxPx = 14 } = {}) {
     const n = positions.length / 3;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -292,7 +301,8 @@ export class SignalPoints extends THREE.Points {
     this.touched = [];
   }
 
-  clear() {
+  /** Returns every lit point to idle. */
+  unmark() {
     const kind = this.geometry.attributes.aKind;
     for (const i of this.touched) kind.array[i] = 0;
     this.touched = [];
@@ -300,7 +310,7 @@ export class SignalPoints extends THREE.Points {
   }
 
   // Light `ids` one after another from `at`, `step` seconds apart.
-  mark(ids, type, at, step) {
+  mark(ids: number[], type: number, at: number, step: number) {
     const kind = this.geometry.attributes.aKind, stamp = this.geometry.attributes.aStamp;
     ids.forEach((id, k) => {
       kind.array[id] = type;

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 
-const COLOURS = {
+const COLOURS: Record<'core' | 'inner' | 'arm' | 'knot', string[]> = {
   core: ['#ffe8c4', '#ffd49a', '#fff3df'],
   inner: ['#fff3df', '#eaf4f3', '#ffe3bd'],
   arm: ['#cfe4ff', '#9fc8ff', '#eaf4f3', '#b7d6ff'],
   knot: ['#ff8fa8', '#ff6f91'],
 };
-const pick = (list) => list[(Math.random() * list.length) | 0];
+const pick = (list: string[]) => list[(Math.random() * list.length) | 0];
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
 // A second galaxy, photographed on a long exposure. Every star draws its own
@@ -14,28 +14,30 @@ const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 // inner orbits sweep further than the outer ones, and the spiral smears into
 // rings of light.
 export default function StarTrails() {
-  const wrap = useRef(null);
-  const canvas = useRef(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const cv = canvas.current;
-    const ctx = cv.getContext('2d');
-    let W = 0, H = 0, R = 0, groups = new Map(), field = [], raf = 0, running = false;
+    const box = wrap.current!;
+    const cv = canvas.current!;
+    const ctx = cv.getContext('2d')!;
+    type Star = { r: number; a: number; w: number; alpha: number };
+    let W = 0, H = 0, R = 0, groups = new Map<string, Star[]>(), field: { x: number; y: number; s: number; alpha: number }[] = [], raf = 0, running = false;
     const centre = { x: 0, y: 0 };
     // Seen from 68° off its axis, its long axis turned a little from level.
     const FLAT = 0.37, TURN = -0.28, PITCH = Math.tan((17 * Math.PI) / 180);
     const t0 = performance.now();
 
-    const add = (colour, star) => {
+    const add = (colour: string, star: Star) => {
       if (!groups.has(colour)) groups.set(colour, []);
-      groups.get(colour).push(star);
+      groups.get(colour)!.push(star);
     };
 
     const build = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      W = wrap.current.clientWidth;
-      H = wrap.current.clientHeight;
+      W = box.clientWidth;
+      H = box.clientHeight;
       cv.width = W * dpr;
       cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -62,8 +64,8 @@ export default function StarTrails() {
     };
 
     const draw = () => {
-      const box = wrap.current.getBoundingClientRect();
-      const progress = still ? 0.45 : Math.min(1, Math.max(0, (innerHeight - box.top) / (innerHeight + box.height)));
+      const rect = box.getBoundingClientRect();
+      const progress = still ? 0.45 : Math.min(1, Math.max(0, (innerHeight - rect.top) / (innerHeight + rect.height)));
       const sweep = 0.02 + progress * progress * 0.8;
       const time = still ? 0 : (performance.now() - t0) / 1000;
       ctx.clearRect(0, 0, W, H);
@@ -102,8 +104,8 @@ export default function StarTrails() {
     const ro = new ResizeObserver(() => { build(); draw(); });
     build();
     draw();
-    io.observe(wrap.current);
-    ro.observe(wrap.current);
+    io.observe(box);
+    ro.observe(box);
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();

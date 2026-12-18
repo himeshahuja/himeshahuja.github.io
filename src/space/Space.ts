@@ -7,25 +7,63 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { GALAXY_R, SignalPoints, armAngle, buildGalaxy, buildSky, diskPoint } from './galaxy.js';
-import { astar, buildGraph, rng } from './graph.js';
-import { WORLDS, blackHoleWorld } from './systems.js';
+import { GALAXY_R, SignalPoints, armAngle, buildGalaxy, buildSky, diskPoint, type Clearing } from './galaxy';
+import { astar, buildGraph, rng } from './graph';
+import { WORLDS, blackHoleWorld, type World } from './systems';
+import type { Graph } from './graph';
+import type { StarField } from './galaxy';
 
 const FOV = 40;
 const TAN = Math.tan((FOV / 2) * (Math.PI / 180));
 const UP = new THREE.Vector3(0, 1, 0);
 const AMBER = '#ffb23f';
 // Where the worlds sit, one per project: along one arm, spiralling in toward the core.
-const RADII = [50, 44.5, 39.5, 35, 30.5, 26, 22, 18, 14];
+const RADII = [52, 47, 42.5, 38, 34, 30, 26, 22, 18, 14];
 const CLEAR = 4.8;
 // The end of the route: a black hole out beyond the galaxy's rim.
 const END = new THREE.Vector3(0, 95, 280);
 
-const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-const smooth = (p) => { p = clamp(p); return p * p * p * (p * (p * 6 - 15) + 10); };
-const easeOut = (p) => 1 - Math.pow(1 - clamp(p), 3);
-const lerp = (a, b, t) => a + (b - a) * t;
-const blend = (a, b, t) => ({
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const smooth = (p: number) => { p = clamp(p); return p * p * p * (p * (p * 6 - 15) + 10); };
+const easeOut = (p: number) => 1 - Math.pow(1 - clamp(p), 3);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Where the camera is, what it looks at, and where on screen that point sits. */
+interface View {
+  pos: THREE.Vector3;
+  look: THREE.Vector3;
+  cx: number;
+  cy: number;
+  /** How bright the galaxy is; 1 unless set. */
+  dim?: number;
+  /** Track the page exactly instead of easing toward it. */
+  pin?: boolean;
+}
+
+/** The page elements the camera frames. */
+export interface Anchors {
+  work: HTMLElement;
+  workStage: HTMLElement;
+  workView: HTMLElement;
+  jobs: HTMLElement;
+  jobsView: HTMLElement;
+  school: HTMLElement;
+  schoolView: HTMLElement;
+  end: HTMLElement;
+}
+
+interface Measures {
+  workTop: number;
+  step: number;
+  n: number;
+  jobsTop: number;
+  schoolTop: number;
+  workRect: { x: number; y: number; w: number; h: number };
+  keysH: number;
+}
+
+type Shaded = THREE.Object3D & { material?: THREE.ShaderMaterial; geometry?: THREE.BufferGeometry };
+
+const blend = (a: View, b: View, t: number): View => ({
   pos: a.pos.clone().lerp(b.pos, t), look: a.look.clone().lerp(b.look, t),
   cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t), dim: lerp(a.dim ?? 1, b.dim ?? 1, t),
 });
@@ -33,7 +71,47 @@ const blend = (a, b, t) => ({
 // The whole page's 3D layer: one fixed canvas whose camera is driven by the
 // scroll position, from the galaxy overview through the project worlds and out.
 export default class Space {
-  constructor(host, { reduced = false, onActive } = {}) {
+  host: HTMLElement;
+  reduced: boolean;
+  onActive?: (i: number) => void;
+  pr: number;
+  canvas: HTMLCanvasElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  sky: StarField;
+  galaxy: THREE.Group;
+  sysLocal: THREE.Vector3[];
+  starMats: THREE.ShaderMaterial[];
+  ownMats: THREE.ShaderMaterial[];
+  navN: number;
+  graph: Graph;
+  nav: SignalPoints;
+  tour: { curve: THREE.CatmullRomCurve3 }[];
+  tourLine: Line2;
+  demo: Line2;
+  demoAt: number;
+  demoSegs: number;
+  worlds: World[];
+  hole: World;
+  composer: EffectComposer;
+  bloom: UnrealBloomPass;
+  time: number;
+  last: number;
+  cam: Required<Omit<View, 'pin'>> & { init: boolean };
+  here: number;
+  from: number | null = null;
+  nextAuto: number;
+  active: number;
+  frames: number[];
+  m: Measures | null;
+  anchors: Anchors | null = null;
+  W = 0;
+  H = 0;
+  onResize: () => void;
+  raf: number;
+
+  constructor(host: HTMLElement, { reduced = false, onActive }: { reduced?: boolean; onActive?: (i: number) => void } = {}) {
     this.host = host;
     this.reduced = reduced;
     this.onActive = onActive;
@@ -75,7 +153,7 @@ export default class Space {
       return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
     });
     // Only the cores of the worlds are kept clear, so they leave no holes in the arm.
-    const clear = this.sysLocal.map((p) => Object.assign(p.clone(), { r2: 2.2 * 2.2 }));
+    const clear: Clearing[] = this.sysLocal.map((p) => Object.assign(p.clone(), { r2: 2.2 * 2.2 }));
     const stars = buildGalaxy({ count: weak ? 70000 : 140000, clear });
     galaxy.add(stars.group);
     this.starMats = [...stars.materials, ...this.sky.materials];
@@ -89,7 +167,7 @@ export default class Space {
     const navPos = new Float32Array(W * 3);
     const rand = rng(3), p = new THREE.Vector3();
     for (let i = 0; i < navN;) {
-      diskPoint(rand, p, GALAXY_R, 2, 0.9);
+      diskPoint(rand, p, GALAXY_R, 0.9);
       if (p.length() < 6 || this.sysLocal.some((s) => s.distanceTo(p) < CLEAR)) continue;
       p.toArray(navPos, i++ * 3);
     }
@@ -99,9 +177,9 @@ export default class Space {
     galaxy.add(this.nav);
 
     // The tour: A* from each world to the next. The camera flies these routes.
-    const v3 = (id) => new THREE.Vector3().fromArray(navPos, id * 3);
+    const v3 = (id: number) => new THREE.Vector3().fromArray(navPos, id * 3);
     this.tour = [];
-    const tourPts = [];
+    const tourPts: THREE.Vector3[] = [];
     for (let i = 0; i < RADII.length - 1; i++) {
       const res = astar(this.graph, navN + i, navN + i + 1);
       const pts = res.path.map(v3);
@@ -161,7 +239,7 @@ export default class Space {
   }
 
   // The page elements the camera frames, measured again whenever layout changes.
-  layout(anchors) {
+  layout(anchors: Anchors) {
     this.anchors = anchors;
     this.measure();
   }
@@ -170,7 +248,7 @@ export default class Space {
     const a = this.anchors;
     if (!a) return;
     const sy = scrollY;
-    const box = (el) => el.getBoundingClientRect();
+    const box = (el: Element) => el.getBoundingClientRect();
     const stage = box(a.workStage), view = box(a.workView);
     this.m = {
       workTop: box(a.work).top + sy,
@@ -180,7 +258,7 @@ export default class Space {
       schoolTop: box(a.school).top + sy,
       workRect: { x: view.left, y: view.top - stage.top, w: view.width, h: view.height },
       // The Wordle keyboard stands along the foot of the view; its world sits above it.
-      keysH: a.workView.querySelector('.keys')?.offsetHeight || 0,
+      keysH: a.workView.querySelector<HTMLElement>('.keys')?.offsetHeight || 0,
     };
   }
 
@@ -193,21 +271,21 @@ export default class Space {
     this.camera.aspect = W / H;
     this.camera.updateProjectionMatrix();
     const scale = (H * this.pr) / (2 * TAN);
-    this.scene.traverse((o) => {
+    this.scene.traverse((o: Shaded) => {
       const u = o.material?.uniforms;
       if (u?.uScale) u.uScale.value = scale;
-      if (u?.uMax) u.uMax.value = o.material.userData.maxPx * this.pr;
+      if (u?.uMax) u.uMax.value = o.material!.userData.maxPx * this.pr;
     });
     this.measure();
   }
 
   // How far away an object of `radius` must be to appear `px` pixels in radius.
-  fit(radius, px) {
+  fit(radius: number, px: number) {
     return (radius * (this.H / 2)) / (px * TAN);
   }
 
   // The galaxy fills the hero; the name stands over its lower half.
-  heroView() {
+  heroView(): View {
     const phone = this.W < 700;
     const px = phone ? this.W * 0.8 : Math.min(this.W * 0.42, this.H * 0.62);
     const d = this.fit(GALAXY_R, px);
@@ -220,15 +298,16 @@ export default class Space {
     };
   }
 
-  sysView(i) {
+  sysView(i: number): View {
     const p = this.galaxy.localToWorld(this.sysLocal[i].clone());
     const radial = new THREE.Vector3(p.x, 0, p.z).normalize();
     const tangent = new THREE.Vector3(-radial.z, 0, radial.x);
     const az = i % 2 ? 0.55 : -0.55, el = 0.48;
     const dir = radial.multiplyScalar(Math.cos(az)).add(tangent.multiplyScalar(Math.sin(az)))
       .multiplyScalar(Math.cos(el)).addScaledVector(UP, Math.sin(el)).normalize();
-    const r = this.m.workRect;
-    const h = r.h - (this.worlds[i].game ? this.m.keysH : 0);
+    const m = this.m!;
+    const r = m.workRect;
+    const h = r.h - (this.worlds[i].game ? m.keysH : 0);
     // A world to play is framed on its board; the ring around it may run off the view.
     const game = this.worlds[i].game;
     const d = this.fit(game ? 2.3 : this.worlds[i].radius, Math.min(r.w, h) * (game ? 0.42 : 0.36));
@@ -236,7 +315,7 @@ export default class Space {
   }
 
   // Between two worlds the camera rides the A* route that joins them.
-  ride(i, s) {
+  ride(i: number, s: number) {
     const base = blend(this.sysView(i), this.sysView(i + 1), s);
     const c = this.tour[i].curve;
     const at = this.galaxy.localToWorld(c.getPointAt(clamp(s)).clone()).addScaledVector(UP, 4.5);
@@ -251,11 +330,11 @@ export default class Space {
 
   // Edge-on and far away: the galaxy as one bright line under the experience.
   // It sits in the space left for it below the route and scrolls with it.
-  outView(t) {
+  outView(t: number): View {
     const phone = this.W < 700;
     const az = 2.4 + t * 0.35, el = 0.075;
     const d = this.fit(GALAXY_R, this.W * (phone ? 0.62 : 0.42));
-    const r = this.anchors.jobsView.getBoundingClientRect();
+    const r = this.anchors!.jobsView.getBoundingClientRect();
     return {
       pos: new THREE.Vector3(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d),
       look: new THREE.Vector3(),
@@ -267,8 +346,8 @@ export default class Space {
   }
 
   // The black hole follows its place on the page, so it scrolls with the words.
-  endView() {
-    const r = this.anchors.schoolView.getBoundingClientRect();
+  endView(): View {
+    const r = this.anchors!.schoolView.getBoundingClientRect();
     const d = this.fit(this.hole.radius, Math.min(r.width, r.height) * 0.5);
     const dir = new THREE.Vector3(0.22, -0.08, 1).normalize();
     return {
@@ -277,8 +356,8 @@ export default class Space {
     };
   }
 
-  evaluate(y) {
-    const { workTop, step, n, jobsTop, schoolTop } = this.m;
+  evaluate(y: number): View {
+    const { workTop, step, n, jobsTop, schoolTop } = this.m!;
     const R = this.reduced;
     const hero = this.heroView();
     if (y <= 0) return hero;
@@ -306,7 +385,7 @@ export default class Space {
     return out;
   }
 
-  nearest(world) {
+  nearest(world: THREE.Vector3) {
     let best = 0, bd = Infinity;
     const pos = this.graph.pos;
     for (let i = 0; i < this.navN; i++) {
@@ -317,12 +396,12 @@ export default class Space {
   }
 
   // Send A* from the current star to `target`, lighting what it explores.
-  route(target) {
+  route(target: number) {
     if (target === this.here) return;
     const res = astar(this.graph, this.here, target);
     if (!res.path.length) return;
     const t0 = this.reduced ? this.time - 60 : this.time;
-    this.nav.clear();
+    this.nav.unmark();
     const step = Math.min(0.005, 1.1 / res.explored.length);
     this.nav.mark(res.explored, 1, t0, step);
     const tp = t0 + res.explored.length * step;
@@ -350,7 +429,7 @@ export default class Space {
 
   // Clicks on the galaxy come in pairs: the first star is the start, the
   // second the destination.
-  pick(x, y) {
+  pick(x: number, y: number) {
     const v = new THREE.Vector3(), pos = this.graph.pos, mw = this.galaxy.matrixWorld;
     let best = -1, bd = 80 * 80;
     for (let i = 0; i < this.navN; i++) {
@@ -363,7 +442,7 @@ export default class Space {
     if (best < 0) return false;
     if (this.from == null) {
       this.from = best;
-      this.nav.clear();
+      this.nav.unmark();
       this.nav.mark([best], 2, this.time, 0);
       this.demo.visible = false;
       this.nextAuto = this.time + 15;
@@ -376,7 +455,7 @@ export default class Space {
     return true;
   }
 
-  loop(now) {
+  loop(now: number) {
     this.raf = requestAnimationFrame(this.loop);
     if (!this.m) return;
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016);
@@ -385,7 +464,7 @@ export default class Space {
 
     const y = scrollY;
     // Nothing to draw while the footer covers the screen.
-    if (this.anchors.end && this.anchors.end.getBoundingClientRect().top <= 0) return;
+    if (this.anchors?.end && this.anchors.end.getBoundingClientRect().top <= 0) return;
 
     if (!this.reduced) this.galaxy.rotation.y += dt * 0.012;
     this.galaxy.updateMatrixWorld();
@@ -405,7 +484,7 @@ export default class Space {
     this.camera.lookAt(c.look);
     this.camera.setViewOffset(this.W, this.H, this.W * (0.5 - c.cx), this.H * (0.5 - c.cy), this.W, this.H);
 
-    const { workTop, step, n } = this.m;
+    const { workTop, step, n, schoolTop } = this.m;
     const active = clamp(Math.round((y - workTop) / step), 0, n - 1);
     if (active !== this.active) { this.active = active; this.onActive?.(active); }
 
@@ -434,13 +513,14 @@ export default class Space {
       if (!w.group.visible) continue;
       // A world with a game is always live; reduced motion only stills how it moves.
       if (!this.reduced || w.game) w.update(t, dt, this.camera);
+      else w.face?.(this.camera);
     }
     this.hole.group.getWorldPosition(wp);
     this.hole.group.visible = wp.distanceTo(cp) < 160;
     if (this.hole.group.visible) this.hole.update(this.reduced ? 4.2 : t, dt, this.camera);
 
     // Bloom eases off at the black hole, so its dark centre stays dark.
-    this.bloom.strength = 0.6 - 0.32 * clamp((y - (this.m.schoolTop - this.H * 0.8)) / (this.H * 0.65));
+    this.bloom.strength = 0.6 - 0.32 * clamp((y - (schoolTop - this.H * 0.8)) / (this.H * 0.65));
     this.composer.render(dt);
 
     // Step the resolution down if frames run long.
@@ -455,8 +535,8 @@ export default class Space {
   dispose() {
     cancelAnimationFrame(this.raf);
     removeEventListener('resize', this.onResize);
-    this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
-    this.composer.dispose?.();
+    this.scene.traverse((o: Shaded) => { o.geometry?.dispose(); o.material?.dispose(); });
+    this.composer.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();
