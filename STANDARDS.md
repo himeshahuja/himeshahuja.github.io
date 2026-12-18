@@ -167,7 +167,7 @@ Every push to `main` runs the tests, builds the site and publishes it to GitHub 
 - [ ] README follows the section 5 template
 - [ ] `dev`, `test`, `build`, `preview` scripts and `deploy.yml` in place
 - [ ] Live demo page at `https://himeshahuja.github.io/<slug>/` (section 2), linked from the README badge and the repo's website field
-- [ ] Added to the `projects` list in the portfolio's `src/Portfolio.tsx` and its README
+- [ ] Added to the `projects` list in the portfolio's `src/content.ts`, with a 640x400 poster from the demo GIF at `public/work/<slug>.webp`, and to its README
 
 ## This repo
 
@@ -177,9 +177,9 @@ Checked against this standard on 2026-12-18.
 
 - **Name:** `himeshahuja.github.io`, the GitHub Pages exception in section 1; display name Himesh Ahuja. Portfolio cards now read Raft Consensus and Limit Order Book.
 - **Stack and deploy:** React + TypeScript + Vite, Vitest, `deploy.yml`.
-- **Design:** Cardstock & Forest via `src/design/`. The Three.js galaxy stays, repainted: a forest-deep sky with cardstock stars and moss haze, no bloom or tone mapping, and the words on cardstock panels. Paper grain is a fixed layer over the whole screen (the kit's `Paper` wrapper is not used, because its `overflow: hidden` would stop the sticky work stage). Spark marks one thing per view: the route found in the hero, each world's key detail (the Raft leader's ring, the maze path, Minesweeper's flags, the winning Neuro Drift bloodline), the current job on the experience route, and the black hole's photon ring.
+- **Design:** Cardstock & Forest via `src/design/`, as a light static page: no canvas or WebGL, so it loads fast on a phone. Paper grain is a small tiled PNG. Spark marks the hero label and the current job.
 - **Favicon:** `public/favicon.svg`, redrawn to section 3.
-- **Demo GIF:** `docs/demo.gif` routes between two stars, flies through the worlds to Wordle, plays two guesses, and ends at the black hole.
+- **Demo GIF:** `docs/demo.gif` scrolls from the hero, past the project cards and the experience list, to the email link.
 - **README:** follows the section 5 template.
 
 **To do**
