@@ -71,7 +71,7 @@ const projects = [
     title: 'Limit Order Book',
     text: 'A C++ matching engine that fills orders by price, then by time.',
     verb: 'Read the engine',
-    play: 'https://github.com/himeshahuja/LimitOrderBook',
+    play: 'https://github.com/himeshahuja/limit-order-book',
   },
 ];
 
