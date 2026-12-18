@@ -39,7 +39,7 @@ Open **https://himeshahuja.github.io/** and scroll.
 | [2048 Solver](https://himeshahuja.github.io/2048-solver/) | An expectimax AI that plays 2048 |
 | [Load Balancer](https://himeshahuja.github.io/load-balancer/) | Six routing algorithms, one slow server, and what each does to tail latency |
 | [Maze Solver](https://himeshahuja.github.io/maze-solver/) | Carves mazes and races DFS, BFS and A* through them |
-| [Rubik's Cube](https://himeshahuja.github.io/rubiks-cube/) | A 3D cube to turn, scramble and solve |
+| [Rubik's Cube](https://himeshahuja.github.io/rubiks-cube/) | A 3D cube to turn by dragging, with a Kociemba two-phase solver |
 | [Limit Order Book](https://github.com/himeshahuja/limit-order-book) | A C++ matching engine that fills orders by price, then by time |
 
 ## Implementation

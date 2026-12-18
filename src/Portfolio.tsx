@@ -63,7 +63,7 @@ const projects = [
   },
   {
     title: "Rubik's Cube",
-    text: 'A 3D cube to turn, scramble and solve.',
+    text: 'A 3D cube to turn by dragging, and a two-phase solver that finishes it in about 20 moves.',
     verb: 'Scramble it',
     play: 'https://himeshahuja.github.io/rubiks-cube/',
   },
